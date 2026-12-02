@@ -1,3 +1,4 @@
+import { InvalidPhoneNumberError, normalizePhoneNumber } from "../../utils/phoneNumber.js";
 import ProfileRequest from '../../models/ProfileRequest.js';
 import User from '../../models/User.js';
 import { Notification } from '../../models/Notification.js';
@@ -27,8 +28,9 @@ class ProfileController {
         changes.lname = lname;
       }
 
-      if (phone && phone !== user.phone) {
-        changes.phone = phone;
+      if (phone !== undefined) {
+        const normalizedPhone = normalizePhoneNumber(phone);
+        if (normalizedPhone !== user.phone) changes.phone = normalizedPhone;
       }
 
       if (
@@ -154,6 +156,7 @@ class ProfileController {
         profileRequest,
       });
     } catch (error) {
+      if (error instanceof InvalidPhoneNumberError) return res.status(400).json({ message: error.message });
       console.error(
         "Error requesting profile update:",
         error
@@ -253,7 +256,9 @@ class ProfileController {
         if (profileRequest.requestType === 'profile_update') {
           const user = await User.findOne({ uid: profileRequest.uid });
           if (user && profileRequest.changes) {
-            Object.assign(user, profileRequest.changes);
+            const changes = { ...profileRequest.changes };
+            if (changes.phone !== undefined) changes.phone = normalizePhoneNumber(changes.phone);
+            Object.assign(user, changes);
             // Set user as verified by admin
             user.verifiedByAdmin = true;
             await user.save();
@@ -319,6 +324,10 @@ class ProfileController {
         profileRequest,
       });
     } catch (err) {
+      if (err instanceof InvalidPhoneNumberError) return res.status(400).json({ message: err.message });
+      if (err?.code === 11000 && err.keyPattern?.phone) {
+        return res.status(409).json({ message: "This phone number is already in use." });
+      }
       console.error('Error updating profile request:', err);
       res.status(500).json({ message: 'Error updating profile request', error: err.message });
     }

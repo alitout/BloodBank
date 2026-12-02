@@ -1,3 +1,4 @@
+import { InvalidPhoneNumberError, isHospitalPhoneConflict, normalizePhoneNumber } from "../../utils/phoneNumber.js";
 import Requester from '../../models/Requests.js';
 import User from '../../models/User.js';
 import Donation from '../../models/Donation.js';
@@ -3478,7 +3479,7 @@ const registerCustomHospital =
           id: `hosp-${randomUUID()}`,
           name,
           location,
-          phoneNumber,
+          phoneNumber: normalizePhoneNumber(phoneNumber),
           address,
           verified: true,
           verifiedBy: req.user.uid,
@@ -3507,6 +3508,12 @@ const registerCustomHospital =
         error
       );
 
+      if (error instanceof InvalidPhoneNumberError) {
+        return res.status(400).json({ error: error.message });
+      }
+      if (isHospitalPhoneConflict(error)) {
+        return res.status(409).json({ error: "A hospital with this phone number already exists." });
+      }
       if (error?.code === 11000) {
         return res.status(409).json({
           error:

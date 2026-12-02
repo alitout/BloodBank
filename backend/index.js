@@ -1,3 +1,4 @@
+import Hospital from "./models/Hospital.js";
 
 import { env } from './config/env.js';
 
@@ -25,16 +26,15 @@ if (!mongoString || !env.JWT_SECRET) {
   process.exit(1);
 }
 
-mongoose.connect(mongoString)
-const database = mongoose.connection;
-
-database.on('error', (error) => {
-  console.error('❌ Database connection error:', error);
-});
-
-database.once('open', () => {
-  console.log('✅ Database Connected');
-});
+try {
+  await mongoose.connect(mongoString);
+  await Hospital.createIndexes();
+  console.log("✅ Database Connected");
+} catch (error) {
+  console.error("❌ Database or hospital index initialization failed:", error.message);
+  await mongoose.disconnect();
+  process.exit(1);
+}
 
 const app = express();
 

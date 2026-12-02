@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { normalizePhoneNumber } from '../utils/phoneNumber.js';
 
 const hospitalSchema = new mongoose.Schema({
   id: { 
@@ -16,7 +17,9 @@ const hospitalSchema = new mongoose.Schema({
   },
   phoneNumber: { 
     type: String, 
-    required: true 
+    required: true,
+    unique: true,
+    set: normalizePhoneNumber 
   },
   // latitude: { 
   //   type: Number, 

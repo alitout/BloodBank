@@ -112,7 +112,7 @@ export const AdminHospitalsTab = () => {
         body: JSON.stringify(formData),
       });
 
-      if (!response.ok) throw new Error("Failed to save hospital");
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || "Failed to save hospital");
       setShowModal(false);
       setError("");
       fetchHospitals();
@@ -200,7 +200,7 @@ export const AdminHospitalsTab = () => {
               />
               <input
                 type="text"
-                placeholder={t("phoneNumber")}
+                placeholder={t("phoneNumberPlaceholder")}
                 value={formData.phoneNumber}
                 onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
                 className="w-full border border-slate-300 rounded px-3 py-2 text-sm"

@@ -1,3 +1,4 @@
+import { normalizePhoneNumber } from "../utils/phoneNumber.js";
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import mongoSanitize from 'express-mongo-sanitize';
@@ -220,17 +221,7 @@ export const sanitizeEmail = (email) => {
 /**
  * Sanitize phone number - validates format
  */
-export const sanitizePhone = (phone) => {
-  if (!phone || typeof phone !== 'string') return null;
-
-  const sanitized = phone.trim().replace(/\D/g, ''); // Remove non-digits
-
-  if (!validator.isMobilePhone(sanitized, 'any')) {
-    throw new Error('Invalid phone number format');
-  }
-
-  return sanitized;
-};
+export const sanitizePhone = normalizePhoneNumber;
 
 /**
  * Validate password strength

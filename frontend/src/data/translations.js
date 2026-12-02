@@ -94,8 +94,8 @@ export const translations = {
     ar: "البريد الإلكتروني أو رقم الهاتف"
   },
   emailOrPhonePlaceholder: {
-    en: "e.g. ex@ex.com or 70123456",
-    ar: "مثال: ex@ex.com أو 70123456"
+    en: "e.g. ex@ex.com or +96170123456",
+    ar: "مثال: ex@ex.com أو +96170123456"
   },
   useEmailOrPhone: {
     en: "Use email or phone number",
@@ -172,8 +172,8 @@ export const translations = {
     ar: "رقم الهاتف"
   },
   phoneNumberPlaceholder: {
-    en: "e.g. +961 70 123 456",
-    ar: "مثال: +961 70 123 456"
+    en: "e.g. +96170123456",
+    ar: "مثال: +96170123456"
   },
   bloodType: {
     en: "Blood Type",

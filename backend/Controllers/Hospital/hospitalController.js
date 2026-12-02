@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { InvalidPhoneNumberError, isHospitalPhoneConflict, normalizePhoneNumber } from "../../utils/phoneNumber.js";
 import Hospital from '../../models/Hospital.js';
 
 // Get all hospitals
@@ -25,10 +27,10 @@ const createHospital = async (req, res) => {
     } = req.body;
 
     const newHospital = new Hospital({
-      id: `hosp-${Date.now()}`,
+      id: `hosp-${randomUUID()}`,
       name,
       location,
-      phoneNumber: phoneNumber || contact,
+      phoneNumber: normalizePhoneNumber(phoneNumber ?? contact),
       address,
       verified: true
     });
@@ -40,6 +42,12 @@ const createHospital = async (req, res) => {
       hospital: newHospital
     });
   } catch (error) {
+    if (isHospitalPhoneConflict(error)) {
+      return res.status(409).json({ error: "A hospital with this phone number already exists." });
+    }
+    if (error instanceof InvalidPhoneNumberError || error.name === "ValidationError") {
+      return res.status(400).json({ error: error.message });
+    }
     console.error(
       '[HOSPITAL] Error creating hospital:',
       error.message
@@ -71,8 +79,12 @@ const updateHospital = async (req, res) => {
     );
 
     // Temporary backward compatibility
-    if (req.body.contact && !updateData.phoneNumber) {
+    if (req.body.contact !== undefined && updateData.phoneNumber === undefined) {
       updateData.phoneNumber = req.body.contact;
+    }
+
+    if ("phoneNumber" in updateData) {
+      updateData.phoneNumber = normalizePhoneNumber(updateData.phoneNumber);
     }
 
     const updatedHospital =
@@ -99,6 +111,12 @@ const updateHospital = async (req, res) => {
       hospital: updatedHospital
     });
   } catch (error) {
+    if (isHospitalPhoneConflict(error)) {
+      return res.status(409).json({ error: "A hospital with this phone number already exists." });
+    }
+    if (error instanceof InvalidPhoneNumberError || error.name === "ValidationError") {
+      return res.status(400).json({ error: error.message });
+    }
     console.error(
       '[HOSPITAL] Error updating hospital:',
       error.message
