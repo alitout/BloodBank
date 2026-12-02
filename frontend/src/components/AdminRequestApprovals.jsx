@@ -1,3 +1,4 @@
+import PhoneInput from "./PhoneInput.jsx";
 import { useTextPrompt } from "./TextPrompt.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import { AlertCircle, Building2, CheckCircle, Mail, MapPin, Phone, XCircle, } from "lucide-react";
@@ -874,19 +875,25 @@ export const AdminRequestApprovals = ({
                                         {label}
                                     </span>
 
-                                    <input
-                                        name={field}
-                                        value={
-                                            hospitalForm[
-                                            field
-                                            ]
-                                        }
-                                        onChange={
-                                            handleHospitalChange
-                                        }
-                                        required
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-red-600 focus:outline-none"
-                                    />
+                                    {field === "phoneNumber" ? (
+                                      <PhoneInput value={hospitalForm.phoneNumber}
+                                        onChange={(phoneNumber) => setHospitalForm((previous) => ({ ...previous, phoneNumber }))}
+                                        required className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-red-600 focus:outline-none" />
+                                    ) : (
+                                        <input
+                                            name={field}
+                                            value={
+                                                hospitalForm[
+                                                field
+                                                ]
+                                            }
+                                            onChange={
+                                                handleHospitalChange
+                                            }
+                                            required
+                                            className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-red-600 focus:outline-none"
+                                        />
+                                    )}
                                 </label>
                             )
                         )}

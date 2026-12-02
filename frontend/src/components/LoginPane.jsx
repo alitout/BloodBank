@@ -1,3 +1,4 @@
+import PhoneInput from "./PhoneInput.jsx";
 import React, { useState, useRef } from "react";
 import PasswordRecovery from "./PasswordRecovery.jsx";
 import { useNavigate } from "react-router-dom";
@@ -14,6 +15,7 @@ export const LoginPane = ({ onSuccess }) => {
   const { t, language } = useLanguage();
   const submissionLocked = useRef(false);
 
+  const [usePhone, setUsePhone] = useState(false);
   const [emailOrPhone, setEmailOrPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -49,7 +51,7 @@ export const LoginPane = ({ onSuccess }) => {
       }
 
       // Determine if input is email or phone
-      const isEmail = emailOrPhone.includes("@");
+      const isEmail = !usePhone;
       const loginData = {
         password,
         stayLoggedIn
@@ -173,22 +175,29 @@ export const LoginPane = ({ onSuccess }) => {
         {/* Email or Phone */}
         <div>
           <label className="block text-[10px] font-black uppercase text-slate-400 mb-1.5 tracking-wider">
-            {t("emailOrPhone")}
+            {t(usePhone ? "phone" : "email")}
           </label>
+          {usePhone ? (
+            <PhoneInput value={emailOrPhone} onChange={setEmailOrPhone} required
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold focus:border-red-600 focus:outline-none" />
+          ) : (
           <div className="relative">
             <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
             <input
-              type="text"
+              type="email"
+              autoComplete="username"
               value={emailOrPhone}
               onChange={(e) => setEmailOrPhone(e.target.value)}
-              placeholder={t("emailOrPhonePlaceholder")}
+              placeholder={t("emailPlaceholder")}
               className="w-full bg-slate-50 border border-slate-200 rounded-lg text-xs py-2.5 pl-9 pr-3 font-semibold text-slate-800 focus:outline-none focus:border-red-600 transition-colors"
               required
             />
           </div>
-          <p className="text-[9px] text-slate-400 mt-1">
-            {t("useEmailOrPhone")}
-          </p>
+          )}
+          <button type="button" className="mt-2 text-xs font-semibold text-red-600 hover:text-red-700"
+            onClick={() => { setUsePhone(!usePhone); setEmailOrPhone(""); }}>
+            {t(usePhone ? "signInWithEmail" : "signInWithPhone")}
+          </button>
         </div>
 
         {/* Password */}

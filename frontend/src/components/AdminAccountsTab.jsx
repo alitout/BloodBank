@@ -1,3 +1,4 @@
+import PhoneInput from "./PhoneInput.jsx";
 import { CsvImportButton } from "./AccountCsvImport.jsx";
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "./LanguageContext.jsx";
@@ -367,10 +368,9 @@ export const AdminAccountsTab = () => {
                 <label className="block text-sm font-semibold text-slate-700 mb-1">
                   {t("phone")}
                 </label>
-                <input
-                  type="tel"
+                <PhoneInput
                   value={editForm.phone}
-                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                  onChange={(number) => setEditForm({ ...editForm, phone: number })}
                   className="w-full border border-slate-300 rounded px-3 py-2"
                 />
               </div>

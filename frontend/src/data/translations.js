@@ -167,6 +167,11 @@ export const translations = {
     en: "e.g. donor@example.com",
     ar: "مثال: donor@example.com"
   },
+  phoneLebanon: { en: "Lebanon", ar: "لبنان" },
+  phoneCountryCode: { en: "Country calling code", ar: "رمز الاتصال الدولي" },
+  phoneNationalPlaceholder: { en: "Digits after the country code", ar: "الأرقام بعد رمز الدولة" },
+  signInWithEmail: { en: "Sign in with email", ar: "تسجيل الدخول بالبريد الإلكتروني" },
+  signInWithPhone: { en: "Sign in with phone", ar: "تسجيل الدخول برقم الهاتف" },
   phoneNumber: {
     en: "Phone Number",
     ar: "رقم الهاتف"

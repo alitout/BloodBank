@@ -1,3 +1,4 @@
+import PhoneInput from "../components/PhoneInput.jsx";
 import React, { useEffect, useState } from "react";
 import { useLanguage } from "../components/LanguageContext.jsx";
 import { useAuth } from "../components/AuthContext.jsx";
@@ -639,11 +640,9 @@ export const DonorProfilePage = () => {
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   {language === "ar" ? "الهاتف" : "Phone"}
                 </label>
-                <input
-                  type="tel"
-                  name="phone"
+                <PhoneInput
                   value={editForm.phone}
-                  onChange={handleEditChange}
+                  onChange={(phone) => setEditForm((previous) => ({ ...previous, phone }))}
                   className="w-full border border-slate-300 rounded px-3 py-2"
                 />
               </div>

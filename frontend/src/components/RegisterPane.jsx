@@ -1,8 +1,9 @@
+import PhoneInput from "./PhoneInput.jsx";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 import { useLanguage } from "./LanguageContext.jsx";
-import { UserCheck, KeyRound, Mail, User, ShieldAlert, CheckCircle, Smartphone, Eye, EyeOff } from "lucide-react";
+import { UserCheck, KeyRound, Mail, User, ShieldAlert, CheckCircle, Eye, EyeOff } from "lucide-react";
 
 export const RegisterPane = ({ onSuccess }) => {
     const navigate = useNavigate();
@@ -196,17 +197,12 @@ export const RegisterPane = ({ onSuccess }) => {
                         <label className="block text-[10px] font-black uppercase text-slate-400 mb-1.5 tracking-wider">
                             {t("phone")}
                         </label>
-                        <div className="relative">
-                            <Smartphone className="absolute left-3 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
-                            <input
-                                type="tel"
-                                value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
-                                placeholder={t("phoneNumberPlaceholder")}
-                                className="w-full bg-slate-50 border border-slate-200 rounded-lg text-xs py-2.5 pl-9 pr-3 font-semibold text-slate-800 focus:outline-none focus:border-red-600 transition-colors"
-                                required
-                            />
-                        </div>
+                        <PhoneInput
+                            value={phone}
+                            onChange={setPhone}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg text-xs py-2.5 px-3 font-semibold text-slate-800 focus:outline-none focus:border-red-600 transition-colors"
+                            required
+                        />
                     </div>
                 </div>
 

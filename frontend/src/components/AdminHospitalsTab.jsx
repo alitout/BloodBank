@@ -1,3 +1,4 @@
+import PhoneInput from "./PhoneInput.jsx";
 import { CsvImportButton } from "./AccountCsvImport.jsx";
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "./LanguageContext.jsx";
@@ -198,12 +199,10 @@ export const AdminHospitalsTab = () => {
                 className="w-full border border-slate-300 rounded px-3 py-2 text-sm"
                 required
               />
-              <input
-                type="text"
-                placeholder={t("phoneNumberPlaceholder")}
+              <PhoneInput
                 value={formData.phoneNumber}
-                onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                className="w-full border border-slate-300 rounded px-3 py-2 text-sm"
+                onChange={(phoneNumber) => setFormData({ ...formData, phoneNumber })}
+                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
                 required
               />
               <input

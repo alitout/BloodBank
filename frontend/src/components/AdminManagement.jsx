@@ -1,3 +1,4 @@
+import PhoneInput from "./PhoneInput.jsx";
 import React, { useState } from "react";
 import { useLanguage } from "./LanguageContext.jsx";
 import { useDB } from "./DBContext.jsx";
@@ -205,7 +206,7 @@ export const AdminManagement = ({ user }) => {
             <input type="text" placeholder={t("fname")} value={donorForm.fname} onChange={e => setDonorForm({ ...donorForm, fname: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
             <input type="text" placeholder={t("lname")} value={donorForm.lname} onChange={e => setDonorForm({ ...donorForm, lname: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
             <input type="email" placeholder={t("email")} value={donorForm.email} onChange={e => setDonorForm({ ...donorForm, email: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
-            <input type="tel" placeholder={t("phone")} value={donorForm.phone} onChange={e => setDonorForm({ ...donorForm, phone: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
+            <PhoneInput value={donorForm.phone} onChange={number => setDonorForm({ ...donorForm, phone: number })} className="border border-slate-300 rounded px-3 py-2" required />
             <input type="date" lang="en-GB" value={donorForm.dateOfBirth} onChange={(event) => setDonorForm({ ...donorForm, dateOfBirth: event.target.value, })} className="w-full border border-slate-300 rounded px-3 py-2" required />
             <select value={donorForm.biologicalSex} onChange={(event) => setDonorForm({ ...donorForm, biologicalSex: event.target.value, })} className="w-full border border-slate-300 rounded px-3 py-2" required>
               <option value="">
@@ -239,7 +240,7 @@ export const AdminManagement = ({ user }) => {
               <input type="text" placeholder={t("firstName")} value={superAdminForm.superAdminFName} onChange={e => setSuperAdminForm({ ...superAdminForm, superAdminFName: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
               <input type="text" placeholder={t("lastName")} value={superAdminForm.superAdminLName} onChange={e => setSuperAdminForm({ ...superAdminForm, superAdminLName: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
               <input type="email" placeholder={t("email")} value={superAdminForm.email} onChange={e => setSuperAdminForm({ ...superAdminForm, email: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
-              <input type="tel" placeholder={t("phone")} value={superAdminForm.phone} onChange={e => setSuperAdminForm({ ...superAdminForm, phone: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
+              <PhoneInput value={superAdminForm.phone} onChange={number => setSuperAdminForm({ ...superAdminForm, phone: number })} className="border border-slate-300 rounded px-3 py-2" required />
               <input type="password" placeholder={t("password")} value={superAdminForm.password} onChange={e => setSuperAdminForm({ ...superAdminForm, password: e.target.value })} className="border border-slate-300 rounded px-3 py-2 md:col-span-2" required />
             </div>
             <div className="flex gap-2">
@@ -260,7 +261,7 @@ export const AdminManagement = ({ user }) => {
               <input type="text" placeholder={t("contactTitle")} value={hospitalForm.hospitalContactTitle} onChange={e => setHospitalForm({ ...hospitalForm, hospitalContactTitle: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
               <input type="text" placeholder={t("address")} value={hospitalForm.hospitalAddress} onChange={e => setHospitalForm({ ...hospitalForm, hospitalAddress: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
               <input type="email" placeholder={t("email")} value={hospitalForm.email} onChange={e => setHospitalForm({ ...hospitalForm, email: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
-              <input type="tel" placeholder={t("phone")} value={hospitalForm.phone} onChange={e => setHospitalForm({ ...hospitalForm, phone: e.target.value })} className="border border-slate-300 rounded px-3 py-2" required />
+              <PhoneInput value={hospitalForm.phone} onChange={number => setHospitalForm({ ...hospitalForm, phone: number })} className="border border-slate-300 rounded px-3 py-2" required />
               <input type="password" placeholder={t("password")} value={hospitalForm.password} onChange={e => setHospitalForm({ ...hospitalForm, password: e.target.value })} className="border border-slate-300 rounded px-3 py-2 md:col-span-2" required />
             </div>
             <div className="flex gap-2">
