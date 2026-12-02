@@ -26,6 +26,15 @@ const notificationSchema = new mongoose.Schema({
             'request_assigned',
             'request_approved',
             'request_rejected',
+
+            'request_edit_submitted',
+            'request_edit_approved',
+            'request_edit_rejected',
+
+            "request_deletion_submitted",
+            "request_deletion_approved",
+            "request_deletion_rejected",
+
             'donation_pending_approval',
             'donation_approved',
             'donation_rejected',
@@ -33,6 +42,7 @@ const notificationSchema = new mongoose.Schema({
             'donor_assigned',
             'profile_request',
             'profile_update_rejected',
+            'profile_update_approved',
         ],
         default: 'request_available',
     },
@@ -67,8 +77,8 @@ const notificationSchema = new mongoose.Schema({
     action: {
         type: String,
         enum: [
-            "approved",
-            "rejected",
+            'approved',
+            'rejected',
             null,
         ],
         default: null,

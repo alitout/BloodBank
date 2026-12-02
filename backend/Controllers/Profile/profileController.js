@@ -269,22 +269,6 @@ class ProfileController {
         profileRequest.rejectionReason =
           rejectionReason || null;
 
-        if (
-          profileRequest.requestType ===
-          'profile_update'
-        ) {
-          await User.updateOne(
-            {
-              uid: profileRequest.uid
-            },
-            {
-              $set: {
-                verifiedByAdmin: true,
-                updatedAt: new Date()
-              }
-            }
-          );
-        }
       }
 
       await profileRequest.save();
@@ -312,16 +296,16 @@ class ProfileController {
       );
 
       if (
-        status === 'rejected' &&
         profileRequest.requestType === 'profile_update'
       ) {
+        const approved = status === 'approved';
         await Notification.create({
           donorId: profileRequest.uid,
           adminId: null,
           profileRequestId: profileRequest._id,
-          type: 'profile_update_rejected',
-          title: 'Profile Update Rejected',
-          message: rejectionReason
+          type: approved ? 'profile_update_approved' : 'profile_update_rejected',
+          title: approved ? 'Profile Update Approved' : 'Profile Update Rejected',
+          message: approved ? 'Your profile update was approved.' : rejectionReason
             ? `Your profile update request was rejected. Reason: ${rejectionReason}`
             : 'Your profile update request was rejected by an administrator.',
           read: false,
@@ -329,20 +313,6 @@ class ProfileController {
           createdAt: new Date()
         });
       }
-      await Notification.updateMany(
-        {
-          profileRequestId: profileRequest._id,
-          type: 'profile_request'
-        },
-        {
-          $set: {
-            read: true,
-            readAt: new Date(),
-            actionTaken: true,
-            action: status
-          }
-        }
-      );
 
       res.status(200).json({
         message: `Profile request ${status} successfully`,

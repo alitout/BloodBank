@@ -307,7 +307,7 @@ export const ConfigurableTable = ({
       {/* Column Filter Modal - Rendered as overlay */}
       {showColumnFilterIcons && openColumnFilterKey && finalFilterOptions[openColumnFilterKey] && (
         <div 
-          className="fixed inset-0 flex items-center justify-center z-50 opacity-100 transition-opacity duration-200"
+          className="fixed inset-0 dialog-backdrop flex items-center justify-center z-50"
           onClick={() => handleCancelFilters()}
         >
           <div 

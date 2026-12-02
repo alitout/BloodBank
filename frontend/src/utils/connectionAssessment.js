@@ -1,6 +1,7 @@
 import { formatDateDDMMYYYY, } from "./dateFormat.js";
 
 const REASON_TRANSLATION_KEYS = {
+    REQUEST_DELETION_PENDING: "donationPausedForDeletion",
     ACCOUNT_NOT_VERIFIED: "eligibilityAccountNotVerified",
     ACCOUNT_DEFERRED: "eligibilityAccountDeferred",
     ELIGIBILITY_PROFILE_INCOMPLETE: "eligibilityProfileIncomplete",
@@ -31,7 +32,7 @@ export const getConnectionBlockReason = (assessment, t) => {
 
     const reasonText = translationKey ? t(translationKey) : t("notPlatformEligible");
 
-    if (assessment.nextEligibleDate) {
+    if (assessment.nextEligibleDate && reason !== "REQUEST_DELETION_PENDING") {
         return `${reasonText} ${t(
             "nextEligibleDate"
         )}: ${formatDateDDMMYYYY(

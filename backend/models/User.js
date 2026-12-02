@@ -112,6 +112,9 @@ const userSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    passwordVersion: { type: Number, default: 0 },
+    passwordResetHash: { type: String, select: false },
+    passwordResetExpiresAt: { type: Date, select: false },
     refreshTokenHash: {
         type: String,
         default: null,

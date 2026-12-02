@@ -70,112 +70,75 @@ const createDonation = async (
             });
         }
 
-        const request =
-            await Request.findById(
-                requestId
+        const result = await Request.db.transaction(async (session) => {
+            // Write to the same request document that deletion approval deletes.
+            const request = await Request.findOneAndUpdate(
+                { _id: requestId, status: "pending", "assignedDonors.donorUid": donorUid,
+                  "deletionRequest.status": { $ne: "pending" } },
+                { $inc: { __v: 1 } },
+                { session, new: true, timestamps: false }
             );
 
-        if (!request) {
-            return res.status(404).json({
-                error:
-                    "Blood request not found",
-            });
-        }
-
-        if (
-            request.status !== "pending"
-        ) {
-            return res.status(400).json({
-                error:
-                    "This blood request is no longer active",
-            });
-        }
-
-        const donorAssignment =
-            request.assignedDonors?.find(
-                (assignment) =>
-                    assignment.donorUid ===
-                    donorUid
-            );
-
-        if (!donorAssignment) {
-            return res.status(403).json({
-                error:
-                    "You are not assigned to this blood request",
-            });
-        }
-
-        if (
-            (donorAssignment.unitsCompleted ||
-                0) >=
-            (donorAssignment.unitsAssigned ||
-                0)
-        ) {
-            return res.status(409).json({
-                error:
-                    "This assignment is already completed",
-            });
-        }
-
-        const existingDonation =
-            await Donation.findOne({
-                donorUid,
-                requestId:
-                    request._id,
-            });
-
-        if (existingDonation) {
-
-            if (
-                [
-                    "rejected",
-                    "cancelled",
-                ].includes(
-                    existingDonation.status
-                )
-            ) {
-                existingDonation.status = "pending_confirmation";
-                existingDonation.unitsAssigned = donorAssignment.unitsAssigned;
-                existingDonation.unitsCompleted = 0;
-                existingDonation.rejectionReason = null;
-                existingDonation.rejectedAt = null;
-                existingDonation.rejectedBy = null;
-                existingDonation.donorCompletedAt = null;
-                existingDonation.adminApprovedAt = null;
-                existingDonation.adminApprovedBy = null;
-                existingDonation.donationDate = null;
-                existingDonation.updatedAt = new Date();
-                existingDonation.donationType = request.bloodGenre;
-                await existingDonation.save();
-
-                return res.json({
-                    message: "Donation record reopened",
-                    donation: existingDonation,
-                });
+            if (!request) {
+                const current = await Request.findById(requestId).session(session);
+                if (!current) throw createHttpError(404, "Blood request not found");
+                if (current.deletionRequest?.status === "pending") {
+                    throw createHttpError(409, "Donations are paused while deletion is pending.");
+                }
+                if (current.status !== "pending") {
+                    throw createHttpError(400, "This blood request is no longer active");
+                }
+                throw createHttpError(403, "You are not assigned to this blood request");
             }
 
-            return res.status(409).json({
-                error: "Donation record already exists",
-                donation: existingDonation,
-            });
-        }
+            const assignment = request.assignedDonors.find((item) => item.donorUid === donorUid);
+            if ((assignment.unitsCompleted || 0) >= (assignment.unitsAssigned || 0)) {
+                throw createHttpError(409, "This assignment is already completed");
+            }
 
-        const donation =
-            await Donation.create({
+            const existingDonation = await Donation.findOne({
+                donorUid,
+                requestId: request._id,
+            }).session(session);
+
+            if (existingDonation) {
+                if (!["rejected", "cancelled"].includes(existingDonation.status)) {
+                    return { status: 409, body: { error: "Donation record already exists", donation: existingDonation } };
+                }
+
+                Object.assign(existingDonation, {
+                    status: "pending_confirmation",
+                    unitsAssigned: assignment.unitsAssigned,
+                    unitsCompleted: 0,
+                    rejectionReason: null,
+                    rejectedAt: null,
+                    rejectedBy: null,
+                    donorCompletedAt: null,
+                    adminApprovedAt: null,
+                    adminApprovedBy: null,
+                    donationDate: null,
+                    donationType: request.bloodGenre,
+                });
+                await existingDonation.save({ session });
+                return { status: 200, body: { message: "Donation record reopened", donation: existingDonation } };
+            }
+
+            const [donation] = await Donation.create([{
                 donationId: generateDonationId(),
                 donorUid,
                 requestId: request._id,
                 donationType: request.bloodGenre,
-                unitsAssigned: donorAssignment.unitsAssigned,
+                unitsAssigned: assignment.unitsAssigned,
                 unitsCompleted: 0,
                 status: "pending_confirmation",
-            });
-
-        res.status(201).json({
-            message: "Donation record created successfully",
-            donation,
+            }], { session });
+            return { status: 201, body: { message: "Donation record created successfully", donation } };
         });
+
+        return res.status(result.status).json(result.body);
     } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+        if (error.name === "CastError") return res.status(400).json({ error: "Invalid request ID." });
         console.error(
             "[DONATION] Create error:",
             error

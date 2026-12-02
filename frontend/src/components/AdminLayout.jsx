@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { BarChartSquare02, Building07, ClockRewind, Droplets01, File02, Settings01, Users01 } from "@untitledui/icons";
 import { useLanguage } from "./LanguageContext.jsx";
 import AppLayout from "./AppLayout.jsx";
 
@@ -37,13 +38,13 @@ export default function AdminLayout({ children }) {
   const [activeTab, setActiveTab,] = useState(getStoredAdminTab);
 
   const tabs = [
-    { id: "overview", label: language === "ar" ? "نظرة عامة" : "Overview", icon: "📊" },
-    { id: "requests", label: language === "ar" ? "الطلبات" : "Requests", icon: "📋" },
-    { id: "hospitals", label: language === "ar" ? "المستشفيات" : "Hospitals", icon: "🏥" },
-    { id: "donations", label: language === "ar" ? "التبرعات" : "Donations", icon: "🩸" },
-    { id: "accounts", label: language === "ar" ? "الحسابات" : "Accounts", icon: "👥" },
-    { id: "management", label: language === "ar" ? "الإدارة" : "Management", icon: "⚙️" },
-    { id: "pending", label: language === "ar" ? "قيد الانتظار" : "Pending", icon: "⏳" }
+    { id: "overview", label: language === "ar" ? "نظرة عامة" : "Overview", icon: BarChartSquare02 },
+    { id: "requests", label: language === "ar" ? "الطلبات" : "Requests", icon: File02 },
+    { id: "hospitals", label: language === "ar" ? "المستشفيات" : "Hospitals", icon: Building07 },
+    { id: "donations", label: language === "ar" ? "التبرعات" : "Donations", icon: Droplets01 },
+    { id: "accounts", label: language === "ar" ? "الحسابات" : "Accounts", icon: Users01 },
+    { id: "management", label: language === "ar" ? "الإدارة" : "Management", icon: Settings01 },
+    { id: "pending", label: language === "ar" ? "قيد الانتظار" : "Pending", icon: ClockRewind }
   ];
 
   const handleTabClick = (tabId) => {
@@ -171,7 +172,7 @@ export default function AdminLayout({ children }) {
             : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
         >
-          <span>{tab.icon}</span>
+          <tab.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
           {tab.label}
         </button>
       ))}
@@ -192,7 +193,7 @@ export default function AdminLayout({ children }) {
                 : "text-slate-600 hover:text-slate-900"
                 }`}
             >
-              <span>{tab.icon}</span>
+              <tab.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
               {tab.label}
             </button>
           ))}

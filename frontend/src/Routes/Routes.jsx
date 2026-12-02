@@ -3,6 +3,7 @@ import { Navigate, useRoutes, useNavigate } from "react-router-dom";
 import { useAuth } from "../components/AuthContext.jsx";
 import { getDonorIntent, getDonorIntentDestination, } from "../utils/donorIntent.js";
 import LoginPage from "../pages/LoginPage.jsx";
+import PasswordRecovery from "../components/PasswordRecovery.jsx";
 import DashboardPage from "../pages/DashboardPage.jsx";
 import AdminPage from "../pages/AdminPage.jsx";
 import DonorIntentPage from "../pages/DonorIntentPage.jsx";
@@ -12,11 +13,14 @@ import { SignOutButton, } from "../components/SignOutButton.jsx";
 import { useLanguage, } from "../components/LanguageContext.jsx";
 
 
-const LoadingPage = () => (
-  <div className="min-h-screen flex items-center justify-center">
-    Loading...
-  </div>
-);
+const LoadingPage = () => {
+  const { t } = useLanguage();
+  return (
+    <div className="min-h-screen flex items-center justify-center" role="status" aria-label={t("loading")}>
+      <span className="loading-ring loading-ring--large" aria-hidden="true" />
+    </div>
+  );
+};
 
 const AccessDenied = () => {
   const {
@@ -144,6 +148,7 @@ const PublicRoute = ({ element, }) => {
 
 const Routes = () => {
   return useRoutes([
+    { path: "/reset-password", element: <PasswordRecovery reset /> },
     {
       path: "/login",
       element: (

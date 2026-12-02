@@ -1,12 +1,14 @@
+import { useTextPrompt } from "./TextPrompt.jsx";
 import React, { useEffect, useRef, useState, } from "react";
-import { Bell, Building2, CheckCircle, ClipboardCheck, Clock, Droplet, XCircle, } from "lucide-react";
+import { Bell, Building2, CheckCircle, ClipboardCheck, Clock, Droplet, XCircle, Pencil, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "./LanguageContext.jsx";
 import { useAuth } from "./AuthContext.jsx";
 import { API_BASE_URL, getAccessToken, } from "../utils/api.js";
 
 export const NotificationBell = ({ isMobilePanel = false, notificationData }) => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
+  const promptText = useTextPrompt();
   const { accessToken } = useAuth();
   const [showDropdown, setShowDropdown] = useState(isMobilePanel);
   const [processingId, setProcessingId] = useState(null);
@@ -18,6 +20,8 @@ export const NotificationBell = ({ isMobilePanel = false, notificationData }) =>
     pendingProfileRequests = [],
     pendingRequestApprovals = [],
     pendingCustomHospitals = [],
+    pendingRequestEdits = [],
+    pendingRequestDeletions = [],
     pendingCount = 0,
     error: dataError = "",
     refetch,
@@ -199,7 +203,7 @@ export const NotificationBell = ({ isMobilePanel = false, notificationData }) =>
   const handleRejectDonation =
     async (donationId) => {
       const rejectionReason =
-        window.prompt(
+        await promptText(
           language === "ar"
             ? "اكتب سبب رفض تأكيد التبرع:"
             : "Enter the rejection reason:"
@@ -414,7 +418,7 @@ export const NotificationBell = ({ isMobilePanel = false, notificationData }) =>
                 type="button"
                 onClick={() =>
                   openPendingSection(
-                    "request-approvals"
+                    "blood-request-approvals"
                   )
                 }
                 className="w-full p-4 text-left hover:bg-slate-50"
@@ -442,6 +446,51 @@ export const NotificationBell = ({ isMobilePanel = false, notificationData }) =>
                     </p>
                   </div>
                 </div>
+              </button>
+            )}
+
+            {pendingRequestEdits.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  openPendingSection(
+                    "request-edit-approvals"
+                  )
+                }
+                className="w-full p-4 text-left hover:bg-slate-50"
+              >
+                <div className="flex items-start gap-3">
+                  <Pencil className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {language === "ar"
+                        ? "تعديلات طلبات دم بانتظار الموافقة"
+                        : "Blood request edits awaiting approval"}
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-500">
+                      {language === "ar"
+                        ? `${pendingRequestEdits.length} تعديل معلق`
+                        : `${pendingRequestEdits.length} pending edit(s)`}
+                    </p>
+
+                    <p className="mt-2 text-xs font-semibold text-blue-700">
+                      {language === "ar"
+                        ? "اضغط للمراجعة"
+                        : "Click to review"}
+                    </p>
+                  </div>
+                </div>
+              </button>
+            )}
+
+            {pendingRequestDeletions.length > 0 && (
+              <button type="button" onClick={() => openPendingSection("request-deletion-approvals")}
+                className="flex w-full items-center gap-3 p-4 text-start hover:bg-slate-50">
+                <Trash2 className="h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
+                <span className="flex-1 text-sm font-semibold">{t("requestDeletionApprovals")}</span>
+                <span className="text-sm tabular-nums">{pendingRequestDeletions.length}</span>
               </button>
             )}
 

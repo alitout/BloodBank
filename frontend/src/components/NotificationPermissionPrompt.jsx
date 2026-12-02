@@ -118,7 +118,7 @@ export const NotificationPermissionPrompt = () => {
           >
             {isLoading ? (
               <>
-                <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span className="loading-ring loading-ring--small" aria-hidden="true" />
                 <span>{language === "ar" ? "جاري..." : "Loading..."}</span>
               </>
             ) : (

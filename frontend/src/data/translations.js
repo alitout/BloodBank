@@ -1,4 +1,61 @@
 export const translations = {
+  importHospitalsCsv: { en: "Import Hospitals from CSV", ar: "استيراد المستشفيات من CSV" },
+  hospitalCsvInstructions: { en: "Download the template and enter one hospital per row.", ar: "نزّل النموذج وأدخل مستشفى واحدًا في كل صف." },
+  enterRejectionReason: { en: "Enter the rejection reason...", ar: "اكتب سبب الرفض..." },
+  confirmRejection: { en: "Confirm Rejection", ar: "تأكيد الرفض" },
+  rejectingDecision: { en: "Rejecting...", ar: "جارٍ الرفض..." },
+  rejectRequestDeletion: { en: "Reject Request Deletion", ar: "رفض حذف الطلب" },
+  importAccountsCsv: { en: "Import Accounts from CSV", ar: "استيراد الحسابات من CSV" },
+  csvInstructions: { en: "Choose one account role per file. For donors, use YYYY-MM-DD for date of birth and male or female for biological sex.", ar: "اختر نوع حساب واحد لكل ملف. للمتبرعين، استخدم الصيغة YYYY-MM-DD لتاريخ الميلاد والقيمة male أو female للجنس البيولوجي." },
+  csvDownloadTemplate: { en: "Download CSV template", ar: "تنزيل قالب CSV" },
+  csvTooLarge: { en: "Choose a CSV file no larger than 128 KB.", ar: "اختر ملف CSV لا يتجاوز 128 كيلوبايت." },
+  csvInvalidHeaders: { en: "The CSV headers must match the template for the selected role.", ar: "يجب أن تطابق أعمدة CSV قالب نوع الحساب المحدد." },
+  csvInvalidFile: { en: "Could not read the CSV. Check its formatting and column count.", ar: "تعذّرت قراءة ملف CSV. تحقق من تنسيقه وعدد الأعمدة." },
+  csvRowLimit: { en: "Import 1–50 records per file.", ar: "استورد من سجل واحد إلى 50 سجلًا لكل ملف." },
+  csvMissingValue: { en: "A required value is missing.", ar: "هناك قيمة مطلوبة مفقودة." },
+  csvCreated: { en: "Created:", ar: "تم الإنشاء:" },
+  csvFailed: { en: "Failed:", ar: "تعذّر إنشاؤها:" },
+  csvRecord: { en: "Record", ar: "السجل" },
+  forgotPassword: { en: "Forgot password?", ar: "نسيت كلمة المرور؟" },
+  resetPassword: { en: "Reset password", ar: "إعادة تعيين كلمة المرور" },
+  sendPasswordReset: { en: "Send reset link", ar: "إرسال رابط إعادة التعيين" },
+  passwordRecoveryFailed: { en: "Could not complete the request.", ar: "تعذّر إكمال الطلب." },
+  invalidPasswordResetLink: { en: "This reset link is invalid.", ar: "رابط إعادة التعيين غير صالح." },
+  passwordResetRequested: { en: "If an account exists for that address, a reset link will be sent.", ar: "إذا كان هناك حساب بهذا البريد الإلكتروني، فسيُرسل رابط إعادة التعيين." },
+  passwordResetComplete: { en: "Password updated. Sign in with your new password.", ar: "تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة." },
+  passwordResetRequirements: { en: "Use at least 12 characters, including uppercase and lowercase letters, a number, and a symbol.", ar: "استخدم 12 محرفًا على الأقل، بما فيها أحرف كبيرة وصغيرة ورقم ورمز." },
+  authenticationRequired: { en: "Please sign in to continue.", ar: "يرجى تسجيل الدخول للمتابعة." },
+  pendingProfileReverification: { en: "Pending re-verification", ar: "بانتظار إعادة التحقق" },
+  donationPausedForProfileReview: { en: "New donations are paused while your profile changes are under review.", ar: "التبرعات الجديدة متوقفة مؤقتًا ريثما تتم مراجعة تغييرات ملفك الشخصي." },
+  accountEditFailed: { en: "Failed to update account.", ar: "تعذّر تحديث الحساب." },
+  accountEditFieldRequired: { en: "Name and phone fields cannot be cleared.", ar: "لا يمكن إفراغ حقول الاسم ورقم الهاتف." },
+  administratorAccounts: { en: "Admins", ar: "المسؤولون" },
+  hospitalAccounts: { en: "Hospital Accounts", ar: "حسابات المستشفيات" },
+  donationPausedForDeletion: { en: "Donations are paused while this request is awaiting deletion review.", ar: "تم إيقاف التبرع مؤقتًا لهذا الطلب بانتظار مراجعة طلب الحذف." },
+  requestDeletionApprovals: { en: "Request deletion approvals", ar: "طلبات حذف طلبات الدم" },
+  noPendingRequestDeletions: { en: "No pending deletion requests.", ar: "لا توجد طلبات حذف قيد الانتظار." },
+  requestDeletionsLoadFailed: { en: "Could not load deletion requests.", ar: "تعذّر تحميل طلبات الحذف." },
+  requestDeletionReviewFailed: { en: "Could not process this deletion request.", ar: "تعذّرت معالجة طلب الحذف." },
+  deletionReason: { en: "Deletion reason", ar: "سبب الحذف" },
+  deleteRequest: { en: "Delete Request", ar: "حذف الطلب" },
+  requestDeletion: { en: "Delete Blood Request", ar: "حذف طلب الدم" },
+  requestDeletionDescription: { en: "Enter a reason for requesting deletion.", ar: "أدخل سبب طلب الحذف." },
+  deletionApprovalNotice: { en: "An administrator must approve the deletion before your request is removed.", ar: "يجب أن يوافق المسؤول على طلب الحذف قبل إزالة طلب الدم." },
+  submitDeletion: { en: "Submit Deletion Request", ar: "إرسال طلب الحذف" },
+  submitDeletionAgain: { en: "Request Deletion Again", ar: "طلب الحذف مجددًا" },
+  deletionAlreadyPending: { en: "A deletion request is already awaiting review.", ar: "يوجد طلب حذف قيد المراجعة." },
+  deletionBlockedByAssignments: { en: "This request cannot be deleted while donors are assigned.", ar: "لا يمكن حذف هذا الطلب ما دام هناك متبرعون معيّنون له." },
+  deletionBlockedByEdit: { en: "Wait for the pending edit to be reviewed before requesting deletion.", ar: "انتظر مراجعة التعديل المعلّق قبل طلب الحذف." },
+  deletionPending: { en: "Deletion awaiting approval", ar: "الحذف بانتظار الموافقة" },
+  deletionPendingDescription: { en: "Donations are paused while an administrator reviews your deletion request.", ar: "التبرعات متوقفة مؤقتًا ريثما يراجع المسؤول طلب الحذف." },
+  deletionRejected: { en: "Deletion request rejected", ar: "تم رفض طلب الحذف" },
+  deletionReasonRequired: { en: "A deletion reason is required.", ar: "سبب الحذف مطلوب." },
+  deletionSubmissionFailed: { en: "Could not submit the deletion request.", ar: "تعذّر إرسال طلب الحذف." },
+  approveRequestDeletion: { en: "Approve deletion", ar: "الموافقة على الحذف" },
+  confirmApproveRequestDeletion: {
+    en: "This will permanently delete the blood request. Confirm deletion?",
+    ar: "سيتم حذف طلب الدم نهائيًا. هل تريد تأكيد الحذف؟",
+  },
   // Navigation & General
   appTitle: {
     en: "Blood Bank",
@@ -1621,5 +1678,120 @@ export const translations = {
   rejected: {
     en: "Rejected",
     ar: "مرفوض",
+  },
+
+  editBloodRequest: {
+    en: "Edit Blood Request",
+    ar: "تعديل طلب الدم",
+  },
+
+  editBloodRequestDescription: {
+    en: "Submit corrected request information for administrator approval.",
+    ar: "أرسل معلومات الطلب المصححة لموافقة المسؤول.",
+  },
+
+  requestEditApprovalNotice: {
+    en: "The current request will remain unchanged until an administrator approves these changes.",
+    ar: "سيبقى الطلب الحالي دون تغيير حتى يوافق المسؤول على هذه التعديلات.",
+  },
+
+  submitChanges: {
+    en: "Submit Changes",
+    ar: "إرسال التعديلات",
+  },
+
+  editRequest: {
+    en: "Edit Request",
+    ar: "تعديل الطلب",
+  },
+
+  submitNewEdit: {
+    en: "Submit New Edit",
+    ar: "إرسال تعديل جديد",
+  },
+
+  requestEditSubmissionFailed: {
+    en: "Failed to submit the request changes.",
+    ar: "تعذر إرسال تعديلات الطلب.",
+  },
+
+  requestEditPending: {
+    en: "Changes awaiting approval",
+    ar: "التعديلات بانتظار الموافقة",
+  },
+
+  requestEditPendingDescription: {
+    en: "Your current request remains active with its existing information until the changes are approved.",
+    ar: "يبقى طلبك الحالي فعالاً بمعلوماته الحالية حتى تتم الموافقة على التعديلات.",
+  },
+
+  requestEditRejected: {
+    en: "Request changes rejected",
+    ar: "تم رفض تعديلات الطلب",
+  },
+
+  requestEditAlreadyPending: {
+    en: "An edit request is already awaiting administrator approval.",
+    ar: "يوجد تعديل بانتظار موافقة المسؤول.",
+  },
+
+  requestEditBlockedByAssignments: {
+    en: "This request cannot be edited because donors are already assigned.",
+    ar: "لا يمكن تعديل هذا الطلب لوجود متبرعين معينين عليه.",
+  },
+
+  requestEditBlockedByDeletion: {
+    en: "This request has a pending cancellation request.",
+    ar: "يوجد طلب إلغاء معلق لهذا الطلب.",
+  },
+
+  requestEditApprovals: {
+    en: "Request Edit Approvals",
+    ar: "الموافقة على تعديلات الطلبات",
+  },
+
+  requestEditsLoadFailed: {
+    en: "Failed to load pending request edits.",
+    ar: "تعذر تحميل تعديلات الطلبات المعلقة.",
+  },
+
+  noPendingRequestEdits: {
+    en: "No blood request edits are awaiting approval.",
+    ar: "لا توجد تعديلات طلبات دم بانتظار الموافقة.",
+  },
+
+  confirmApproveRequestEdit: {
+    en: "Approve and apply these request changes?",
+    ar: "هل تريد الموافقة على هذه التعديلات وتطبيقها؟",
+  },
+
+  requestEditRejectionPrompt: {
+    en: "Enter the reason for rejecting these request changes:",
+    ar: "أدخل سبب رفض تعديلات الطلب:",
+  },
+
+  requestEditActionFailed: {
+    en: "Failed to process the request edit.",
+    ar: "تعذرت معالجة تعديل الطلب.",
+  },
+
+  field: {
+    en: "Field",
+    ar: "الحقل",
+  },
+
+  currentValue: {
+    en: "Current Value",
+    ar: "القيمة الحالية",
+  },
+
+  requestedValue: {
+    en: "Requested Value",
+    ar: "القيمة المطلوبة",
+  },
+
+  close: {
+    en: "Close",
+    ar: "إغلاق",
   },
 };

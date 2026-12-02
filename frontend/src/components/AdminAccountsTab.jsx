@@ -1,13 +1,25 @@
+import { CsvImportButton } from "./AccountCsvImport.jsx";
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "./LanguageContext.jsx";
 import { useAuth } from "./AuthContext.jsx";
 import { useDataCache } from "./DataCacheContext.jsx";
 import { API_BASE_URL, getAccessToken } from "../utils/api.js";
-import { CheckCircle, XCircle, Clock, Edit2, Trash2, X } from "lucide-react";
+import { Building2, CheckCircle, Clock, Edit2, Shield, Trash2, Users, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { ConfigurableTable } from "./ConfigurableTable.jsx";
 
+const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
+
+const accountName = (account) => {
+  if (account.role === "hospital") return account.hospitalName || "";
+  const names = account.role === "super_admin"
+    ? [account.superAdminFName, account.superAdminLName]
+    : [account.fname, account.lname];
+  return names.filter(Boolean).join(" ");
+};
+
 export const AdminAccountsTab = () => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { accessToken, user } = useAuth();
   const { getCachedData, invalidateCache } = useDataCache();
   const [accounts, setAccounts] = useState([]);
@@ -15,17 +27,29 @@ export const AdminAccountsTab = () => {
   const [error, setError] = useState("");
   const [editingAccount, setEditingAccount] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const tabs = [
+    { role: "donor", label: t("donors"), Icon: Users },
+    { role: "super_admin", label: t("administratorAccounts"), Icon: Shield },
+    { role: "hospital", label: t("hospitalAccounts"), Icon: Building2 },
+  ];
+  const activeTab = tabs.find(({ role }) => role === searchParams.get("accountRole")) || tabs[0];
+  const isDonors = activeTab.role === "donor";
 
   useEffect(() => {
     if (!accessToken) return;
     fetchAccounts();
   }, [accessToken]);
 
-  const fetchAccounts = async () => {
+  const fetchAccounts = async ({ force = false } = {}) => {
     try {
+      setError("");
       // Check cache first
       const cachedAccounts = getCachedData(user?.role, 'accounts');
-      if (cachedAccounts) {
+      if (!force && cachedAccounts) {
         setAccounts(Array.isArray(cachedAccounts) ? cachedAccounts : []);
         setLoading(false);
         return;
@@ -74,33 +98,63 @@ export const AdminAccountsTab = () => {
   };
 
   const handleEdit = (account) => {
-    setEditingAccount(account.uid);
+    setEditingAccount(account);
+    setEditError("");
     setEditForm({
       email: account.email,
       phone: account.phone,
       role: account.role,
-      fname: account.fname || "",
-      lname: account.lname || "",
+      fname: (account.role === "super_admin" ? account.superAdminFName : account.fname) || "",
+      lname: (account.role === "super_admin" ? account.superAdminLName : account.lname) || "",
     });
   };
 
   const handleSaveEdit = async () => {
+    if (!editingAccount || savingEdit) return;
+    setEditError("");
+    const admin = editingAccount.role === "super_admin";
+    const original = { phone: editingAccount.phone, fname: admin ? editingAccount.superAdminFName : editingAccount.fname,
+      lname: admin ? editingAccount.superAdminLName : editingAccount.lname };
+    const fields = editingAccount.role === "hospital" ? ["phone"] : ["phone", "fname", "lname"];
+    const changes = {};
+    for (const field of fields) {
+      const value = String(editForm[field] ?? "").trim();
+      if (value !== String(original[field] ?? "").trim()) {
+        if (!value) {
+          setEditError(t("accountEditFieldRequired"));
+          return;
+        }
+        changes[field] = value;
+      }
+    }
+    if (Object.keys(changes).length === 0) {
+      setEditingAccount(null);
+      return;
+    }
+
+    setSavingEdit(true);
     try {
       const token = getAccessToken();
       if (!token) throw new Error('No authentication token found.');
-      const response = await fetch(`${API_BASE_URL}/auth/admin/users/${editingAccount}`, {
+      const response = await fetch(`${API_BASE_URL}/auth/admin/users/${encodeURIComponent(editingAccount.uid)}`, {
         method: "PATCH",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify(changes),
       });
-      if (!response.ok) throw new Error("Failed to update account");
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || result?.message || t("accountEditFailed"));
+      }
       setEditingAccount(null);
-      fetchAccounts();
+      invalidateCache(user?.role, "accounts");
+      await fetchAccounts({ force: true });
     } catch (err) {
-      setError(err.message);
+      setEditError(err.message);
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -118,7 +172,8 @@ export const AdminAccountsTab = () => {
         body: JSON.stringify({ adminEmail: user?.email }),
       });
       if (!response.ok) throw new Error("Failed to delete account");
-      fetchAccounts();
+      invalidateCache(user?.role, "accounts");
+      await fetchAccounts({ force: true });
     } catch (err) {
       setError(err.message);
     }
@@ -159,10 +214,10 @@ export const AdminAccountsTab = () => {
     { key: "email", label: t("email"), visible: true },
     { key: "phone", label: t("phone"), visible: true },
     {
-      key: "fname",
-      label: t("fname"),
+      key: "displayName",
+      label: t("name"),
       visible: true,
-      render: (fname, row) => `${fname || ""} ${row.lname || ""}`.trim(),
+      render: (name) => name || t("notProvided"),
     },
     {
       key: "role",
@@ -178,10 +233,21 @@ export const AdminAccountsTab = () => {
     },
   ];
 
-  const searchableFields = ["email", "phone", "fname", "lname"];
-  const filterOptions = {
-    role: ["donor", "hospital", "super_admin"],
-  };
+  if (isDonors) {
+    columns.splice(3, 0, {
+      key: "bloodType",
+      label: t("bloodType"),
+      visible: true,
+      render: (bloodType) => bloodType || t("notProvided"),
+      filterValue: (bloodType) => bloodType || t("notProvided"),
+    });
+  }
+
+  const visibleAccounts = accounts
+    .filter((account) => account.role === activeTab.role)
+    .map((account) => ({ ...account, displayName: accountName(account) }));
+  const searchableFields = ["email", "phone", "displayName"];
+  const filterOptions = isDonors ? { bloodType: [...BLOOD_TYPES, t("notProvided")] } : {};
 
   const actions = [
     {
@@ -198,16 +264,43 @@ export const AdminAccountsTab = () => {
     },
   ];
 
-  if (loading) return <div className="text-center py-4">Loading...</div>;
+  if (loading) return (
+    <div className="text-center py-4" role="status" aria-label={t("loading")}>
+      <span className="loading-ring loading-ring--large" aria-hidden="true" />
+    </div>
+  );
 
   return (
     <>
       {error && <div className="bg-red-50 text-red-600 p-3 rounded mb-4">{error}</div>}
 
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label={t("accountsTab")} className="flex flex-wrap gap-2">
+          {tabs.map(({ role, label, Icon }) => (
+            <button key={role} type="button" aria-pressed={activeTab.role === role}
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.set("accountRole", role);
+                setSearchParams(next);
+              }}
+              className={`flex items-center gap-2 rounded-lg border px-4 py-2 font-semibold ${activeTab.role === role
+                ? "border-red-300 bg-red-50 text-red-800"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="ms-auto">
+          <CsvImportButton mode="accounts" onImported={() => fetchAccounts({ force: true })} />
+        </div>
+      </div>
+
       <ConfigurableTable
+        key={activeTab.role}
         columns={columns}
-        data={accounts}
-        title={t("accountsTab")}
+        data={visibleAccounts}
+        title={activeTab.label}
         actions={actions}
         searchableFields={searchableFields}
         filterOptions={filterOptions}
@@ -215,7 +308,7 @@ export const AdminAccountsTab = () => {
 
       {/* Edit Modal */}
       {editingAccount && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 dialog-backdrop flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-xl font-bold text-slate-900">
@@ -223,6 +316,7 @@ export const AdminAccountsTab = () => {
               </h3>
               <button
                 onClick={() => setEditingAccount(null)}
+                disabled={savingEdit}
                 className="text-slate-400 hover:text-slate-600"
               >
                 <X className="w-6 h-6" />
@@ -230,6 +324,7 @@ export const AdminAccountsTab = () => {
             </div>
 
             <div className="space-y-4">
+              {editError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{editError}</p>}
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1">
                   {t("email")}
@@ -242,7 +337,7 @@ export const AdminAccountsTab = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              {editForm.role !== "hospital" && <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">
                     {t("fname")}
@@ -266,7 +361,7 @@ export const AdminAccountsTab = () => {
                     className="w-full border border-slate-300 rounded px-3 py-2"
                   />
                 </div>
-              </div>
+              </div>}
 
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1">
@@ -283,12 +378,14 @@ export const AdminAccountsTab = () => {
               <div className="flex gap-3 mt-6">
                 <button
                   onClick={handleSaveEdit}
-                  className="flex-1 bg-blue-600 text-white py-2 rounded font-semibold hover:bg-blue-700"
+                  disabled={savingEdit}
+                  className="flex-1 bg-blue-600 text-white py-2 rounded font-semibold hover:bg-blue-700 disabled:opacity-50"
                 >
                   {t("save")}
                 </button>
                 <button
                   onClick={() => setEditingAccount(null)}
+                  disabled={savingEdit}
                   className="flex-1 bg-slate-200 text-slate-700 py-2 rounded font-semibold hover:bg-slate-300"
                 >
                   {t("cancel")}

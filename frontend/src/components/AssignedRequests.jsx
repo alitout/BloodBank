@@ -488,10 +488,8 @@ export const AssignedRequests = () => {
     requests.length === 0
   ) {
     return (
-      <div className="flex justify-center items-center py-12">
-        <div className="text-slate-600">
-          {language === "ar" ? "جاري التحميل..." : "Loading..."}
-        </div>
+      <div className="flex justify-center items-center py-12" role="status" aria-label={t("loading")}>
+        <span className="loading-ring loading-ring--large" aria-hidden="true" />
       </div>
     );
   }
@@ -736,7 +734,7 @@ export const AssignedRequests = () => {
                       >
                         {processingId === request._id ? (
                           <>
-                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                            <span className="loading-ring loading-ring--small" aria-hidden="true" />
 
                             {language === "ar"
                               ? "جارٍ الإرسال..."

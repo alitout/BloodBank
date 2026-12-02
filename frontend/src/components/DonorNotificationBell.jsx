@@ -90,7 +90,7 @@ export const DonorNotificationBell = ({ isMobilePanel = false, notificationData 
       {/* Notifications Dropdown */}
       {showNotifications && (
         <>
-          {!isMobilePanel && <div className="fixed inset-0 bg-black/30 z-40 md:hidden" onClick={() => setShowNotifications(false)} />}
+          {!isMobilePanel && <div className="fixed inset-0 dialog-backdrop z-40 md:hidden" onClick={() => setShowNotifications(false)} />}
 
           <div className={isMobilePanel ? "w-full bg-white" : "absolute right-0 top-full mt-2 bg-white border border-slate-200 rounded-lg shadow-xl z-50 w-96 max-h-96 flex flex-col"}>
             {/* Header */}
@@ -141,8 +141,8 @@ export const DonorNotificationBell = ({ isMobilePanel = false, notificationData 
             {/* Notifications List */}
             {loading &&
               notifications.length === 0 ? (
-              <div className="p-4 text-center text-slate-500">
-                {language === "ar" ? "جاري التحميل..." : "Loading..."}
+              <div className="p-4 text-center" role="status" aria-label={language === "ar" ? "جاري التحميل" : "Loading"}>
+                <span className="loading-ring" aria-hidden="true" />
               </div>
             ) : notifications.length === 0 ? (
               <div className="p-6 text-center">

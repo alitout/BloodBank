@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, } from "react";
-import { AlertCircle, Loader, LogOut, UserCheck, } from "lucide-react";
+import { AlertCircle, LogOut, UserCheck, } from "lucide-react";
 import { useAuth, } from "./AuthContext.jsx";
 import { useLanguage, } from "./LanguageContext.jsx";
 import { authAPI, } from "../utils/api.js";
@@ -232,7 +232,7 @@ export const ProfileCompletionModal = () => {
     };
 
     return (
-        <div className="fixed inset-0 z-[10000] bg-slate-950/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[10000] dialog-backdrop flex items-center justify-center p-4">
             <div
                 role="dialog"
                 aria-modal="true"
@@ -309,7 +309,7 @@ export const ProfileCompletionModal = () => {
                         className="w-full bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-bold rounded-lg py-3 flex items-center justify-center gap-2"
                     >
                         {submitting && (
-                            <Loader className="w-5 h-5 animate-spin" />
+                            <span className="loading-ring loading-ring--small" aria-hidden="true" />
                         )}
 
                         {submitting

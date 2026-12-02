@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useLanguage } from "./LanguageContext.jsx";
 import { useAuth } from "./AuthContext.jsx";
-import { Bell, CheckCircle, AlertCircle, Loader } from "lucide-react";
+import { Bell, CheckCircle, AlertCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useDonorNotifications } from "../hooks/useDonorNotifications.js";
 
@@ -34,7 +34,7 @@ export const DonorNotifications = () => {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-48">
-        <Loader size={40} className="animate-spin text-blue-500" />
+        <span className="loading-ring loading-ring--large" aria-hidden="true" />
       </div>
     );
   }

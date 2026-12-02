@@ -2,6 +2,7 @@
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import nodemailer from 'nodemailer';
 import { env } from '../../config/env.js';
 import { sanitizeEmail, sanitizePhone, sanitizeName, sanitizeInput, sanitizeBloodType, validatePasswordStrength } from '../../middleware/securityMiddleware.js';
 import { validateDateOfBirth } from "../../utils/dateOfBirth.js";
@@ -34,6 +35,7 @@ const generateAccessToken = (user) => {
       uid: user.uid,
       email: user.email,
       role: user.role,
+      passwordVersion: user.passwordVersion ?? 0,
     },
     env.JWT_SECRET,
     {
@@ -47,6 +49,7 @@ const generateRefreshToken = (user) => {
     {
       uid: user.uid,
       tokenVersion: Date.now(),
+      passwordVersion: user.passwordVersion ?? 0,
     },
     env.JWT_REFRESH_SECRET,
     {
@@ -79,6 +82,89 @@ const generateTokens = (user) => {
 const hashPassword = async (password) => {
   const salt = await bcrypt.genSalt(12); // Increased from 10 to 12
   return await bcrypt.hash(password, salt);
+};
+
+const requestPasswordReset = async (req, res) => {
+  const { SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } = process.env;
+  if (!SMTP_HOST || !SMTP_FROM) {
+    return res.status(503).json({ error: "Password reset email is temporarily unavailable." });
+  }
+
+  let email;
+  try {
+    email = sanitizeEmail(req.body.email);
+    if (!email) throw new Error();
+  } catch {
+    return res.status(400).json({ error: "Enter a valid email address." });
+  }
+
+  res.json({ message: "If an account exists for that address, a reset link will be sent." });
+  try {
+    const token = crypto.randomBytes(32).toString("hex");
+    const passwordResetHash = hashRefreshToken(token);
+    const user = await User.findOneAndUpdate({ email }, {
+      passwordResetHash,
+      passwordResetExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+    }).select("email");
+    if (!user) return;
+
+    const url = new URL("/reset-password", env.FRONTEND_URL);
+    url.hash = new URLSearchParams({ resetToken: token }).toString();
+    const mailer = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: Number(SMTP_PORT || 587),
+      secure: SMTP_SECURE === "true",
+      auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASSWORD } : undefined,
+      requireTLS: env.NODE_ENV === "production" && SMTP_SECURE !== "true",
+      connectionTimeout: 10000,
+    });
+    try {
+      await mailer.sendMail({
+        from: SMTP_FROM,
+        to: user.email,
+        subject: "Blood Bank password reset",
+        text: `Reset your Blood Bank password within 30 minutes:\n\n${url.href}\n\nIf you did not request a reset, ignore this email.`,
+      });
+    } catch (error) {
+      await User.updateOne({ _id: user._id, passwordResetHash }, {
+        $unset: { passwordResetHash: "", passwordResetExpiresAt: "" },
+      });
+      throw error;
+    }
+  } catch {
+    console.error("[AUTH] Password reset email could not be delivered.");
+  }
+};
+
+const resetPassword = async (req, res) => {
+  const { token, password } = req.body;
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+    return res.status(400).json({ error: "The reset link is invalid or expired." });
+  }
+  try {
+    if (typeof password !== "string" || Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(400).json({ error: "Use a password of at most 72 bytes." });
+    }
+    validatePasswordStrength(password);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  try {
+    const filter = { passwordResetHash: hashRefreshToken(token), passwordResetExpiresAt: { $gt: new Date() } };
+    if (!await User.exists(filter)) return res.status(400).json({ error: "The reset link is invalid or expired." });
+    const hashedPassword = await hashPassword(password);
+    const result = await User.updateOne({ ...filter, passwordResetExpiresAt: { $gt: new Date() } }, {
+      $set: { password: hashedPassword, refreshTokenHash: null },
+      $inc: { passwordVersion: 1 },
+      $unset: { passwordResetHash: "", passwordResetExpiresAt: "" },
+    });
+    if (!result.modifiedCount) return res.status(400).json({ error: "The reset link is invalid or expired." });
+    return res.json({ message: "Password updated. Sign in with your new password." });
+  } catch {
+    console.error("[AUTH] Password reset failed.");
+    return res.status(500).json({ error: "Could not reset the password." });
+  }
 };
 
 /**
@@ -389,6 +475,7 @@ const refreshAccessToken = async (req, res) => {
 
     if (
       !user.refreshTokenHash ||
+      (decoded.passwordVersion ?? 0) !== (user.passwordVersion ?? 0) ||
       user.refreshTokenHash !== incomingRefreshTokenHash
     ) {
       return res.status(401).json({
@@ -437,11 +524,27 @@ const createDonorByAdmin = async (req, res) => {
       return res.status(403).json({ error: 'Admin access required' });
     }
 
-    const { email, fname, lname, phone, password, bloodType } = req.body;
+    const { email, fname, lname, phone, password, bloodType, dateOfBirth, biologicalSex } = req.body;
 
     // ✅ VALIDATION
     if (!email || !fname || !lname || !phone || !password || !bloodType) {
       return res.status(400).json({ error: 'All required fields must be provided' });
+    }
+
+    const dateOfBirthValidation = validateDateOfBirth(dateOfBirth);
+    if (!dateOfBirthValidation.valid) {
+      return res.status(400).json({
+        error: dateOfBirthValidation.error,
+        code: dateOfBirthValidation.code,
+      });
+    }
+
+    const normalizedBiologicalSex = normalizeBiologicalSex(biologicalSex);
+    if (!normalizedBiologicalSex) {
+      return res.status(400).json({
+        error: 'Biological sex must be male or female',
+        code: 'INVALID_BIOLOGICAL_SEX',
+      });
     }
 
     // ✅ PASSWORD STRENGTH
@@ -564,14 +667,24 @@ const updateUserByAdmin = async (req, res) => {
       return res.status(400).json({ error: 'Invalid user ID' });
     }
 
+    const account = await User.findOne({ uid }).select('role').lean();
+    if (!account) return res.status(404).json({ error: 'User not found' });
+    if (role !== undefined && role !== account.role) {
+      return res.status(400).json({ error: 'Account roles cannot be changed from this form' });
+    }
+
     // ✅ SANITIZE INPUTS
     const updateData = {};
     try {
       if (email) updateData.email = sanitizeEmail(email);
       if (phone) updateData.phone = sanitizePhone(phone);
-      if (fname) updateData.fname = sanitizeName(fname);
-      if (lname) updateData.lname = sanitizeName(lname);
-      if (role && ['donor', 'hospital', 'super_admin'].includes(role)) updateData.role = role;
+      if (account.role === 'donor') {
+        if (fname) updateData.fname = sanitizeName(fname);
+        if (lname) updateData.lname = sanitizeName(lname);
+      } else if (account.role === 'super_admin') {
+        if (fname) updateData.superAdminFName = sanitizeName(fname);
+        if (lname) updateData.superAdminLName = sanitizeName(lname);
+      }
     } catch (err) {
       return res.status(400).json({ error: err.message });
     }
@@ -581,9 +694,9 @@ const updateUserByAdmin = async (req, res) => {
 
     // ✅ UPDATE USER
     const user = await User.findOneAndUpdate(
-      { uid },
+      { _id: account._id, role: account.role },
       updateData,
-      { new: true }
+      { new: true, runValidators: true }
     ).select('-password -refreshTokenHash');
 
     if (!user) {
@@ -936,6 +1049,8 @@ const getCurrentUser = async (req, res) => {
 // Export all controllers
 export default {
   getAllAccounts,
+  requestPasswordReset,
+  resetPassword,
   registerDonor,
   getCurrentUser,
   loginUser,

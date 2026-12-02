@@ -4,7 +4,7 @@ import { verifyAccessToken, verifyAdminToken } from '../../middleware/authMiddle
 
 const router = express.Router();
 
-// Get all appointments (authenticated users)
+// Administrators see all appointments. Other accounts see their own.
 router.get('/', verifyAccessToken, AppointmentController.getAllAppointments);
 
 // Create appointment (admin only)

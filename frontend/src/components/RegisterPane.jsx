@@ -329,7 +329,7 @@ export const RegisterPane = ({ onSuccess }) => {
                     className="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 px-4 rounded-lg text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-sm hover:shadow-md disabled:opacity-50 select-none mt-4"
                 >
                     {isSubmitting
-                        ? t("registering")
+                        ? <><span className="loading-ring loading-ring--small me-2" aria-hidden="true" />{t("registering")}</>
                         : t("createAccount")
                     }
                 </button>

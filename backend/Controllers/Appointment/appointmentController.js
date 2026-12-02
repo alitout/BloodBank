@@ -4,7 +4,12 @@ import Appointment from '../../models/Appointment.js';
 const getAllAppointments = async (req, res) => {
   try {
     //console.log('[APPOINTMENT] Fetching all appointments...');
-    const appointments = await Appointment.find({});
+    if (!req.user?.uid) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const scope = req.user.role === 'super_admin' ? {} : { donorId: req.user.uid };
+    const appointments = await Appointment.find(scope);
     //console.log(`[APPOINTMENT] Found ${appointments.length} appointments`);
     res.json(appointments);
   } catch (error) {

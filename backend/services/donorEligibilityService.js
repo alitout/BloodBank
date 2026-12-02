@@ -147,6 +147,7 @@ export const assessDonorForRequest = ({
             referenceDate,
         });
 
+    const deletionPending = request?.deletionRequest?.status === "pending";
     const reasons = compatible
         ? [...eligibility.reasons]
         : [
@@ -158,10 +159,10 @@ export const assessDonorForRequest = ({
         compatible,
 
         platformEligible:
-            compatible && eligibility.eligible,
+            !deletionPending && compatible && eligibility.eligible,
 
         reasons:
-            [...new Set(reasons)],
+            [...new Set(deletionPending ? ["REQUEST_DELETION_PENDING", ...reasons] : reasons)],
 
         nextEligibleDate:
             eligibility.nextEligibleDate,

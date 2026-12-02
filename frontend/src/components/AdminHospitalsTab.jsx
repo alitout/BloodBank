@@ -1,10 +1,11 @@
+import { CsvImportButton } from "./AccountCsvImport.jsx";
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "./LanguageContext.jsx";
 import { useAuth } from "./AuthContext.jsx";
 import { useDataCache } from "./DataCacheContext.jsx";
 import { API_BASE_URL } from "../utils/api.js";
 import { getAccessToken } from "../utils/api.js";
-import { Trash2, Edit2, Plus, X } from "lucide-react";
+import { Trash2, Edit2, X } from "lucide-react";
 import { ConfigurableTable } from "./ConfigurableTable.jsx";
 
 export const AdminHospitalsTab = () => {
@@ -60,18 +61,6 @@ export const AdminHospitalsTab = () => {
     }
   };
 
-  const handleAdd = () => {
-    setEditingId(null);
-    setFormData({
-      id: `HOS-${Date.now()}`,
-      name: "",
-      location: "",
-      phoneNumber: "",
-      address: "",
-    });
-    setShowModal(true);
-  };
-
   const handleEdit = (hospital) => {
     setEditingId(
       hospital._id || hospital.id
@@ -114,13 +103,8 @@ export const AdminHospitalsTab = () => {
     try {
       const token = getAccessToken();
       if (!token) throw new Error('No authentication token found.');
-      const method = editingId ? "PATCH" : "POST";
-      const url = editingId
-        ? `${API_BASE_URL}/hospitals/${editingId}`
-        : `${API_BASE_URL}/hospitals`;
-
-      const response = await fetch(url, {
-        method,
+      const response = await fetch(`${API_BASE_URL}/hospitals/${editingId}`, {
+        method: "PATCH",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
@@ -161,18 +145,16 @@ export const AdminHospitalsTab = () => {
     },
   ];
 
-  if (loading) return <div className="text-center py-4">Loading...</div>;
+  if (loading) return (
+    <div className="text-center py-4" role="status" aria-label={t("loading")}>
+      <span className="loading-ring loading-ring--large" aria-hidden="true" />
+    </div>
+  );
 
   return (
     <>
-      <div className="mb-4">
-        <button
-          onClick={handleAdd}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-blue-700"
-        >
-          <Plus className="w-4 h-4" />
-          {t("add")}
-        </button>
+      <div className="mb-4 flex justify-end">
+        <CsvImportButton mode="directory" onImported={fetchHospitals} />
       </div>
 
       {error && <div className="bg-red-50 text-red-600 p-3 rounded mb-4">{error}</div>}
@@ -186,11 +168,11 @@ export const AdminHospitalsTab = () => {
       />
 
       {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 dialog-backdrop flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full">
             <div className="flex justify-between items-center mb-4">
               <h4 className="text-lg font-bold">
-                {editingId ? t("editHospital") : t("addHospital")}
+                {t("editHospital")}
               </h4>
               <button
                 onClick={() => setShowModal(false)}
@@ -234,7 +216,7 @@ export const AdminHospitalsTab = () => {
               <div className="flex gap-2 pt-4">
                 <button
                   type="submit"
-                  className="flex-1 bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
+                  className="flex-1 bg-red-600 text-white py-2 rounded hover:bg-red-700"
                 >
                   {t("save")}
                 </button>

@@ -1,5 +1,6 @@
+import { useTextPrompt } from "./TextPrompt.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState, } from "react";
-import { AlertCircle, Building2, CheckCircle, Loader, Mail, MapPin, Phone, XCircle, } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle, Mail, MapPin, Phone, XCircle, } from "lucide-react";
 import { API_BASE_URL, getAccessToken, } from "../utils/api.js";
 import { useAuth, } from "./AuthContext.jsx";
 import { useLanguage, } from "./LanguageContext.jsx";
@@ -28,11 +29,15 @@ const readResponse =
 
 export const AdminRequestApprovals = ({
     onCountsChange,
+    section,
+    deletionRequests,
 }) => {
     const { accessToken } = useAuth();
     const { t } = useLanguage();
+    const promptText = useTextPrompt();
     const [requests, setRequests,] = useState([]);
     const [loading, setLoading,] = useState(true);
+    const [countReady, setCountReady] = useState(false);
     const [error, setError,] = useState("");
     const [processingId, setProcessingId,] = useState(null);
     const [hospitalRequest, setHospitalRequest,] = useState(null);
@@ -54,31 +59,39 @@ export const AdminRequestApprovals = ({
         };
     }, []);
 
+    const reviewableRequests = useMemo(() => {
+        const deletingIds = new Set(deletionRequests?.map((request) => request._id));
+        return requests.filter((request) =>
+            request.deletionRequest?.status !== "pending" && !deletingIds.has(request._id)
+        );
+    }, [requests, deletionRequests]);
+
     const customHospitalRequests =
         useMemo(
             () =>
-                requests.filter(
+                reviewableRequests.filter(
                     (request) =>
                         request
                             .hospitalSelectionType ===
                         "other"
                 ),
-            [requests]
+            [reviewableRequests]
         );
 
     const requestsReadyForApproval =
         useMemo(
             () =>
-                requests.filter(
+                reviewableRequests.filter(
                     (request) =>
                         request
                             .hospitalSelectionType !==
                         "other"
                 ),
-            [requests]
+            [reviewableRequests]
         );
 
     useEffect(() => {
+        if (!countReady) return;
         onCountsChange?.({
             requests:
                 requestsReadyForApproval.length,
@@ -87,6 +100,7 @@ export const AdminRequestApprovals = ({
                 customHospitalRequests.length,
         });
     }, [
+        countReady,
         requestsReadyForApproval.length,
         customHospitalRequests.length,
         onCountsChange,
@@ -169,6 +183,7 @@ export const AdminRequestApprovals = ({
                             receivedRequests
                         );
 
+                        setCountReady(true);
                         setError("");
                     }
                 } catch (
@@ -320,7 +335,7 @@ export const AdminRequestApprovals = ({
     const handleReject =
         async (requestId) => {
             const enteredReason =
-                window.prompt(
+                await promptText(
                     t(
                         "requestRejectionReasonPrompt"
                     )
@@ -629,7 +644,7 @@ export const AdminRequestApprovals = ({
     ) {
         return (
             <div className="flex justify-center py-8">
-                <Loader className="h-7 w-7 animate-spin text-red-600" />
+                <span className="loading-ring loading-ring--large" aria-hidden="true" />
             </div>
         );
     }
@@ -644,20 +659,9 @@ export const AdminRequestApprovals = ({
             )}
 
             <section
-                id="pending-custom-hospitals"
+                hidden={Boolean(section) && section !== "pending-custom-hospitals"}
                 className="scroll-mt-24 space-y-4"
             >
-                <h4 className="font-bold text-slate-900">
-                    {t(
-                        "pendingCustomHospitals"
-                    )}{" "}
-                    (
-                    {
-                        customHospitalRequests.length
-                    }
-                    )
-                </h4>
-
                 {customHospitalRequests.length ===
                     0 ? (
                     <p className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">
@@ -670,7 +674,7 @@ export const AdminRequestApprovals = ({
                         (request) => (
                             <div
                                 key={request._id}
-                                className="rounded-lg border border-amber-200 bg-amber-50 p-4"
+                                className="pending-review-card"
                             >
                                 <div className="flex items-start gap-3">
                                     <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
@@ -749,18 +753,7 @@ export const AdminRequestApprovals = ({
                 )}
             </section>
 
-            <section id="request-approvals" className="space-y-4">
-                <h4 className="font-bold text-slate-900">
-                    {t(
-                        "requestsReadyForApproval"
-                    )}{" "}
-                    (
-                    {
-                        requestsReadyForApproval.length
-                    }
-                    )
-                </h4>
-
+            <section hidden={Boolean(section) && section !== "blood-request-approvals"} className="space-y-4">
                 {requestsReadyForApproval.length ===
                     0 ? (
                     <p className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">
@@ -773,7 +766,7 @@ export const AdminRequestApprovals = ({
                         (request) => (
                             <div
                                 key={request._id}
-                                className="rounded-lg border border-slate-200 bg-white p-4"
+                                className="pending-review-card"
                             >
                                 <h4 className="font-bold text-slate-900">
                                     {request.fname}{" "}
@@ -834,7 +827,7 @@ export const AdminRequestApprovals = ({
             </section>
 
             {hospitalRequest && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                <div className="fixed inset-0 z-50 flex items-center justify-center dialog-backdrop p-4">
                     <form
                         onSubmit={
                             handleSaveHospital
@@ -920,7 +913,7 @@ export const AdminRequestApprovals = ({
                                 className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
                             >
                                 {processingId && (
-                                    <Loader className="h-4 w-4 animate-spin" />
+                                    <span className="loading-ring loading-ring--small" aria-hidden="true" />
                                 )}
 
                                 {t(

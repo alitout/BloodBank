@@ -5,6 +5,12 @@ import {
     getMissingProfileFields,
 } from "../config/profileRequirements.js";
 
+export const hasPendingProfileUpdate = async (uid) => Boolean(await ProfileRequest.exists({
+    uid,
+    requestType: "profile_update",
+    status: "pending",
+}));
+
 export const getProfileCompletionStatus =
     async (user) => {
         const requirements =

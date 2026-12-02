@@ -224,7 +224,7 @@ export const AdminManagement = ({ user }) => {
             </select>
           </div>
           <div className="flex gap-2">
-            <button type="submit" disabled={loading} className="bg-blue-600 text-white px-6 py-2 rounded font-semibold hover:bg-blue-700 disabled:bg-slate-400">{loading ? "..." : t("create")}</button>
+            <button type="submit" disabled={loading} className="bg-blue-600 text-white px-6 py-2 rounded font-semibold hover:bg-blue-700 disabled:bg-slate-400">{loading ? <span className="loading-ring loading-ring--small" role="status" aria-label={t("loading")} /> : t("create")}</button>
             <button type="button" onClick={() => { setActiveForm(null); setDonorForm(EMPTY_DONOR_FORM); }} className="bg-slate-300 text-slate-700 px-6 py-2 rounded font-semibold hover:bg-slate-400">{t("cancel")}</button>
           </div>
         </form >
@@ -243,7 +243,7 @@ export const AdminManagement = ({ user }) => {
               <input type="password" placeholder={t("password")} value={superAdminForm.password} onChange={e => setSuperAdminForm({ ...superAdminForm, password: e.target.value })} className="border border-slate-300 rounded px-3 py-2 md:col-span-2" required />
             </div>
             <div className="flex gap-2">
-              <button type="submit" disabled={loading} className="bg-purple-600 text-white px-6 py-2 rounded font-semibold hover:bg-purple-700 disabled:bg-slate-400">{loading ? "..." : t("create")}</button>
+              <button type="submit" disabled={loading} className="bg-purple-600 text-white px-6 py-2 rounded font-semibold hover:bg-purple-700 disabled:bg-slate-400">{loading ? <span className="loading-ring loading-ring--small" role="status" aria-label={t("loading")} /> : t("create")}</button>
               <button type="button" onClick={() => { setActiveForm(null); setSuperAdminForm({ email: "", phone: "", password: "", superAdminFName: "", superAdminLName: "" }); }} className="bg-slate-300 text-slate-700 px-6 py-2 rounded font-semibold hover:bg-slate-400">{t("cancel")}</button>
             </div>
           </form>
@@ -264,7 +264,7 @@ export const AdminManagement = ({ user }) => {
               <input type="password" placeholder={t("password")} value={hospitalForm.password} onChange={e => setHospitalForm({ ...hospitalForm, password: e.target.value })} className="border border-slate-300 rounded px-3 py-2 md:col-span-2" required />
             </div>
             <div className="flex gap-2">
-              <button type="submit" disabled={loading} className="bg-red-600 text-white px-6 py-2 rounded font-semibold hover:bg-red-700 disabled:bg-slate-400">{loading ? "..." : t("create")}</button>
+              <button type="submit" disabled={loading} className="bg-red-600 text-white px-6 py-2 rounded font-semibold hover:bg-red-700 disabled:bg-slate-400">{loading ? <span className="loading-ring loading-ring--small" role="status" aria-label={t("loading")} /> : t("create")}</button>
               <button type="button" onClick={() => { setActiveForm(null); setHospitalForm({ email: "", phone: "", password: "", hospitalName: "", hospitalContactName: "", hospitalContactTitle: "", hospitalAddress: "" }); }} className="bg-slate-300 text-slate-700 px-6 py-2 rounded font-semibold hover:bg-slate-400">{t("cancel")}</button>
             </div>
           </form>

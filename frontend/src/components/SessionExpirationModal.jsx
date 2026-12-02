@@ -120,7 +120,7 @@ export const SessionExpirationModal = () => {
     : `${minutes}:${seconds.toString().padStart(2, '0')}`;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999]">
+    <div className="fixed inset-0 dialog-backdrop flex items-center justify-center z-[9999]">
       <div className="bg-white rounded-lg shadow-2xl max-w-md w-full mx-4 p-6 border-l-4 border-red-500">
         {/* Header */}
         <div className="flex items-center gap-3 mb-4">

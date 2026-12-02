@@ -8,7 +8,7 @@ import { getConnectionBlockReason, getWaitingPeriodInformation, } from "../utils
 
 export const DonorProfilePage = () => {
   const { t, language } = useLanguage();
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, refreshUserProfile } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] =
     useState({
@@ -31,6 +31,17 @@ export const DonorProfilePage = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   const profileChangePending = user?.profileCompletion?.submissionPending === true;
+  const profileVerified = user?.verifiedByAdmin && !profileChangePending;
+
+  useEffect(() => {
+    if (!profileChangePending) return;
+    const timer = window.setInterval(refreshUserProfile, 15000);
+    window.addEventListener("focus", refreshUserProfile);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshUserProfile);
+    };
+  }, [profileChangePending, refreshUserProfile]);
 
   useEffect(() => {
     if (!user || isEditing) {
@@ -175,6 +186,7 @@ export const DonorProfilePage = () => {
           : "✓ Profile update request submitted successfully. Admin will verify and apply the changes."
       );
       setIsEditing(false);
+      await refreshUserProfile();
 
       setTimeout(() => {
         setSuccess("");
@@ -352,13 +364,13 @@ export const DonorProfilePage = () => {
               {/* Verification Status */}
               <div className="bg-white rounded-lg p-4 border border-slate-200">
                 <div className="flex items-center gap-3">
-                  <CheckCircle className={`w-8 h-8 ${user?.verifiedByAdmin ? "text-green-600" : "text-yellow-600"}`} />
+                  <CheckCircle className={`w-8 h-8 ${profileVerified ? "text-green-600" : "text-yellow-600"}`} />
                   <div>
                     <p className="text-sm text-slate-600">
                       {t("accountVerification")}
                     </p>
-                    <div className={`text-sm font-bold py-1 px-2 rounded-full inline-block mt-1 ${user?.verifiedByAdmin ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}`}>
-                      {user?.verifiedByAdmin ? (language === "ar" ? "موثق" : "Verified") : (language === "ar" ? "قيد المراجعة" : "Pending")}
+                    <div className={`text-sm font-bold py-1 px-2 rounded-full inline-block mt-1 ${profileVerified ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}`}>
+                      {profileChangePending ? t("pendingProfileReverification") : t(profileVerified ? "verified" : "pending")}
                     </div>
                   </div>
                 </div>
@@ -713,6 +725,7 @@ export const DonorProfilePage = () => {
                   disabled={isLoading}
                   className="flex-1 bg-blue-600 text-white py-2 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400"
                 >
+                  {isLoading && <span className="loading-ring loading-ring--small me-2" aria-hidden="true" />}
                   {isLoading ? (language === "ar" ? "جاري الحفظ..." : "Saving...") : (language === "ar" ? "حفظ التغييرات" : "Save Changes")}
                 </button>
                 <button
@@ -729,7 +742,7 @@ export const DonorProfilePage = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 dialog-backdrop flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 max-w-md w-full">
             <div className="flex items-center gap-3 mb-4">
               <Trash2 className="w-8 h-8 text-red-600" />
@@ -762,6 +775,7 @@ export const DonorProfilePage = () => {
                 disabled={isLoading}
                 className="flex-1 bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 disabled:bg-gray-400"
               >
+                {isLoading && <span className="loading-ring loading-ring--small me-2" aria-hidden="true" />}
                 {isLoading ? (language === "ar" ? "جاري..." : "Loading...") : (language === "ar" ? "تأكيد الحذف" : "Confirm Delete")}
               </button>
               <button

@@ -6,7 +6,7 @@ import { useDB } from "./DBContext.jsx";
 import { useDataCache } from "./DataCacheContext.jsx";
 import { API_BASE_URL, getAccessToken } from "../utils/api.js";
 import { useNavigate } from "react-router-dom";
-import { Heart, Loader, AlertCircle, Check, Droplet, MapPin, Users, Search, Filter, Lock, Eye, Phone } from "lucide-react";
+import { Heart, AlertCircle, Check, Droplet, MapPin, Users, Search, Filter, Lock, Eye, Phone } from "lucide-react";
 import { getConnectionBlockReason, getWaitingPeriodInformation } from "../utils/connectionAssessment.js";
 import { Truck01, } from "@untitledui/icons";
 
@@ -135,6 +135,7 @@ export const RequestsList = () => {
   };
 
   const handleAssignSelf = async (requestId, unitsCount) => {
+    if (user?.profileCompletion?.submissionPending) return;
     const selectedAssessment =
       selectedRequestForUnits
         ?.connectionAssessment;
@@ -195,6 +196,7 @@ export const RequestsList = () => {
   };
 
   const openUnitsModal = (request) => {
+    if (user?.profileCompletion?.submissionPending) return;
     if (
       !request
         ?.connectionAssessment
@@ -342,11 +344,11 @@ export const RequestsList = () => {
               req.connectionAssessment;
 
             const canDonate =
-              assessment?.platformEligible ===
+              !user?.profileCompletion?.submissionPending && assessment?.platformEligible ===
               true;
 
             const blockReason =
-              getConnectionBlockReason(
+              user?.profileCompletion?.submissionPending ? t("donationPausedForProfileReview") : getConnectionBlockReason(
                 assessment,
                 t
               );
@@ -593,10 +595,7 @@ export const RequestsList = () => {
                           </>
                         ) : isAssigning ? (
                           <>
-                            <Loader
-                              size={16}
-                              className="animate-spin"
-                            />
+                            <span className="loading-ring loading-ring--small" aria-hidden="true" />
 
                             {t("assigning")}
                           </>
@@ -622,7 +621,7 @@ export const RequestsList = () => {
 
       {/* Units Selection Modal */}
       {showUnitsModal && selectedRequestForUnits && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 dialog-backdrop flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-96 max-w-full mx-4 shadow-lg">
             <h2 className="text-2xl font-bold mb-4 text-slate-900">
               {language === "ar" ? "اختر عدد الوحدات" : "Select Units to Donate"}
@@ -672,7 +671,7 @@ export const RequestsList = () => {
               >
                 {assigningId === selectedRequestForUnits._id ? (
                   <>
-                    <Loader size={16} className="animate-spin inline mr-2" />
+                    <span className="loading-ring loading-ring--small" aria-hidden="true" />
                     {language === "ar" ? "جاري..." : "Assigning..."}
                   </>
                 ) : (

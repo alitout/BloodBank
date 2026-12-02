@@ -3,7 +3,7 @@
  * Handles offline functionality, caching, and push notifications
  */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `lsa-blood-bank-${CACHE_VERSION}`;
 
 // Assets to cache on install
@@ -11,6 +11,10 @@ const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/icons/app-192.png',
+  '/icons/app-512.png',
+  '/icons/app-maskable-512.png',
+  '/icons/app-apple-180.png',
   '/sw.js'
 ];
 
@@ -35,7 +39,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
+          if (cacheName.startsWith('lsa-blood-bank-') && cacheName !== CACHE_NAME) {
             //console.log('[ServiceWorker] Removing old cache:', cacheName);
             return caches.delete(cacheName);
           }
@@ -51,34 +55,24 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests and external URLs
-  if (request.method !== 'GET') {
+  // Keep authenticated responses out of the offline cache.
+  if (request.method !== 'GET' || url.origin !== self.location.origin ||
+      url.pathname === '/api' || url.pathname.startsWith('/api/') ||
+      request.headers.has('Authorization')) {
     return;
   }
 
-  // API requests: network first, cache fallback
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          // Cache successful API responses
-          if (response.status === 200) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
-          }
-          return response;
-        })
-        .catch(() => {
-          // Return cached version if network fails
-          return caches.match(request);
-        })
-    );
+  // Refresh the app shell online so a newer deployment can load.
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.match('/index.html')));
     return;
   }
 
-  // Static assets: cache first, network fallback
+  // Cache only the app's static resources.
+  if (!['script', 'style', 'image', 'font', 'manifest'].includes(request.destination)) {
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
@@ -117,8 +111,7 @@ self.addEventListener('push', (event) => {
       const data = event.data.json();
       const options = {
         body: data.body || 'New notification from LSA Blood Bank',
-        icon: '/manifest.json',
-        badge: '/manifest.json',
+        icon: '/icons/app-192.png',
         tag: data.tag || 'lsa-notification',
         requireInteraction: data.requireInteraction || false,
         data: data.data || {}

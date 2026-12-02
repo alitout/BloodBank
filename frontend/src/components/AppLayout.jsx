@@ -171,7 +171,7 @@ export default function AppLayout({ children, mobileMenu }) {
       {/* Overlay Backdrop */}
       {(mobileMenuOpen || isClosing || notificationsPanelOpen || isNotificationsClosing) && (
         <div
-          className="fixed inset-0 bg-black/30 z-40 md:hidden"
+          className="fixed inset-0 dialog-backdrop z-40 md:hidden"
           style={{ animation: (isClosing || isNotificationsClosing) ? 'fadeOut 0.3s ease-out forwards' : 'fadeIn 0.3s ease-out forwards' }}
           onClick={() => {
             if (mobileMenuOpen) closeMenuWithAnimation();

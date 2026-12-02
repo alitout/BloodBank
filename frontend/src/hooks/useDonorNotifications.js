@@ -117,9 +117,11 @@ export const useDonorNotifications = (accessToken, options = {}) => {
     const interval = setInterval(() => {
       fetchNotifications();
     }, refreshInterval);
+    window.addEventListener("focus", fetchNotifications);
 
     return () => {
       clearInterval(interval);
+      window.removeEventListener("focus", fetchNotifications);
     };
 
   }, [

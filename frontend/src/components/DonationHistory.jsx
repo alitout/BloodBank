@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Heart, Calendar, MapPin, Droplet, AlertCircle, Trophy, Loader } from "lucide-react";
+import { Heart, Calendar, MapPin, Droplet, AlertCircle, Trophy } from "lucide-react";
 
 import { useAuth } from "./AuthContext.jsx";
 import { useLanguage } from "./LanguageContext.jsx";
@@ -194,7 +194,7 @@ export const DonationHistory = () => {
     refreshUserProfile,
   } = useAuth();
 
-  const { language } =
+  const { language, t } =
     useLanguage();
 
   const {
@@ -359,12 +359,6 @@ export const DonationHistory = () => {
 
         processHistoryResponse(data);
 
-        if (
-          typeof refreshUserProfile ===
-          "function"
-        ) {
-          await refreshUserProfile();
-        }
       } catch (historyError) {
         console.error(
           "[DONATION HISTORY] Fetch error:",
@@ -388,7 +382,6 @@ export const DonationHistory = () => {
       getCachedData,
       language,
       processHistoryResponse,
-      refreshUserProfile,
       user?.role,
     ]);
 
@@ -403,6 +396,13 @@ export const DonationHistory = () => {
     accessToken,
     fetchDonationHistory,
   ]);
+
+  useEffect(() => {
+    if (!accessToken || typeof refreshUserProfile !== "function") return;
+    refreshUserProfile();
+    window.addEventListener("focus", refreshUserProfile);
+    return () => window.removeEventListener("focus", refreshUserProfile);
+  }, [accessToken, refreshUserProfile]);
 
   const lastDonationDate =
     useMemo(() => {
@@ -443,23 +443,29 @@ export const DonationHistory = () => {
       user?.lastDonationDate,
     ]);
 
-  const nextEligibleDate =
-    useMemo(
-      () =>
-        formatDate(
-          user?.nextEligibleDate,
-          language
-        ),
-      [
-        language,
-        user?.nextEligibleDate,
-      ]
-    );
+  // Follow the same whole-blood assessment used by the donation workflow.
+  const eligibility = user?.eligibilityByType?.whole_blood;
+  const futureDate = Date.parse(eligibility?.nextEligibleDate);
+  const profilePending = user?.profileCompletion?.submissionPending === true;
+  const donorStatus = user?.status === "deferred" ? "deferred"
+    : profilePending ? "profile-review"
+    : eligibility?.eligible ? "eligible"
+    : futureDate > Date.now() ? "cool-down"
+    : eligibility ? "unavailable" : null;
+  const nextEligibleDate = donorStatus === "cool-down"
+    ? formatDate(eligibility.nextEligibleDate, language) : null;
+  const donorStatusLabel = {
+    eligible: language === "ar" ? "مؤهل" : "Eligible",
+    "cool-down": language === "ar" ? "فترة الانتظار" : "Cool-down",
+    deferred: language === "ar" ? "مؤجل" : "Deferred",
+    "profile-review": t("pendingProfileReverification"),
+    unavailable: t("notPlatformEligible"),
+  }[donorStatus] || t("eligibilityInformationUnavailable");
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader className="h-8 w-8 animate-spin text-green-600" />
+        <span className="loading-ring loading-ring--large" aria-hidden="true" />
 
         <span className="ms-3 text-slate-600">
           {language === "ar"
@@ -505,9 +511,7 @@ export const DonationHistory = () => {
                 </p>
               )}
 
-              {user?.status ===
-                "cool-down" &&
-                nextEligibleDate && (
+              {nextEligibleDate && (
                   <p>
                     {language === "ar"
                       ? "موعد التبرع التالي: "
@@ -521,23 +525,23 @@ export const DonationHistory = () => {
                   </p>
                 )}
 
-              {user?.status && (
+              {user && (
                 <p>
                   {language === "ar"
                     ? "حالة المتبرع: "
                     : "Donor status: "}
 
                   <span
-                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${user.status ===
+                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${donorStatus ===
                       "eligible"
                       ? "bg-green-100 text-green-800"
-                      : user.status ===
+                      : donorStatus ===
                         "cool-down"
                         ? "bg-orange-100 text-orange-800"
                         : "bg-gray-100 text-gray-800"
                       }`}
                   >
-                    {user.status}
+                    {donorStatusLabel}
                   </span>
                 </p>
               )}

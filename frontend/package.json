@@ -5,12 +5,13 @@
   "scripts": {
     "start": "webpack serve --mode development",
     "dev": "webpack serve --mode development",
-    "build": "webpack --mode production",
+    "build": "webpack --mode production && node -e \"require('node:fs').cpSync('public', 'dist', { recursive: true })\"",
     "lint": "echo 'No linting configured'"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.1",
     "@untitledui/icons": "^0.0.22",
+    "csv-parse": "^7.0.3",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",

@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams, } from "react-router-dom";
 import { useAuth } from "../components/AuthContext.jsx";
 import { useLanguage } from "../components/LanguageContext.jsx";
 import { API_BASE_URL, getAccessToken } from "../utils/api.js";
-import { Heart, ArrowLeft, Loader, AlertCircle, MapPin, Droplet, Users, Check, Phone } from "lucide-react";
+import { Heart, ArrowLeft, AlertCircle, MapPin, Droplet, Users, Check, Phone } from "lucide-react";
 import { getConnectionBlockReason, getWaitingPeriodInformation } from "../utils/connectionAssessment.js";
 import { formatDateDDMMYYYY, } from "../utils/dateFormat.js";
 import { SignOutButton, } from "../components/SignOutButton.jsx";
@@ -209,13 +209,14 @@ export const RequestDetailPage =
 
     const connectionAssessment =
       request?.connectionAssessment;
+    const deletionPending = request?.deletionRequest?.status === "pending";
 
     const assessmentAllowsDonation =
-      connectionAssessment
+      !deletionPending && connectionAssessment
         ?.platformEligible === true;
 
     const connectionBlockReason =
-      getConnectionBlockReason(
+      deletionPending ? t("donationPausedForDeletion") : getConnectionBlockReason(
         connectionAssessment,
         t
       );
@@ -241,13 +242,15 @@ export const RequestDetailPage =
       unitsRemaining > 0;
 
     const canDonate =
+      !user?.profileCompletion?.submissionPending &&
       assessmentAllowsDonation &&
       requestIsActive &&
       hasAvailableUnits &&
       !isAssigned;
 
     const donationUnavailableReason =
-      isAssigned
+      user?.profileCompletion?.submissionPending ? t("donationPausedForProfileReview") :
+      deletionPending ? t("donationPausedForDeletion") : isAssigned
         ? t("alreadyAssignedToRequest")
         : !requestIsActive
           ? t("requestNoLongerActive")
@@ -256,6 +259,8 @@ export const RequestDetailPage =
             : connectionBlockReason;
 
     const showWaitingPeriod =
+      !user?.profileCompletion?.submissionPending &&
+      !deletionPending &&
       waitingPeriod.active &&
       requestIsActive &&
       hasAvailableUnits &&
@@ -376,10 +381,7 @@ export const RequestDetailPage =
     if (loading) {
       return (
         <div className="flex h-screen items-center justify-center">
-          <Loader
-            size={40}
-            className="animate-spin text-red-500"
-          />
+          <span className="loading-ring loading-ring--large" aria-hidden="true" />
         </div>
       );
     }
@@ -854,7 +856,7 @@ export const RequestDetailPage =
         </div>
 
         {showUnitsModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center dialog-backdrop p-4">
             <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow-lg">
               <h3 className="mb-4 text-center text-xl font-bold text-gray-900">
                 {language === "ar"
@@ -928,10 +930,7 @@ export const RequestDetailPage =
                 >
                   {assigning ? (
                     <>
-                      <Loader
-                        size={16}
-                        className="animate-spin"
-                      />
+                      <span className="loading-ring loading-ring--small" aria-hidden="true" />
 
                       {language ===
                         "ar"

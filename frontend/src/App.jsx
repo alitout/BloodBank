@@ -1,5 +1,6 @@
 import React from "react";
 import { LanguageProvider } from "./components/LanguageContext.jsx";
+import { TextPromptProvider } from "./components/TextPrompt.jsx";
 import { DBProvider } from "./components/DBContext.jsx";
 import { AuthProvider } from "./components/AuthContext.jsx";
 import { DataCacheProvider } from "./components/DataCacheContext.jsx";
@@ -31,7 +32,7 @@ function App() {
           <DBProvider>
             <InstallPrompt />
             <NotificationPermissionPrompt />
-            <AppContent />
+            <TextPromptProvider><AppContent /></TextPromptProvider>
           </DBProvider>
         </DataCacheProvider>
       </AuthProvider>

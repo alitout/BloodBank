@@ -1,12 +1,14 @@
 import express from 'express';
 import UserController from '../../Controllers/User/userController.js';
 import { verifyAccessToken, verifyAdminToken } from '../../middleware/authMiddleware.js';
-import { authLimiter } from '../../middleware/securityMiddleware.js';
+import { authLimiter, strictLimiter } from '../../middleware/securityMiddleware.js';
 
 const router = express.Router();
 
 router.post('/register', authLimiter, UserController.registerDonor);
 router.post('/login', authLimiter, UserController.loginUser);
+router.post('/forgot-password', strictLimiter, UserController.requestPasswordReset);
+router.post('/reset-password', strictLimiter, UserController.resetPassword);
 router.post('/refresh-token', authLimiter, UserController.refreshAccessToken);
 router.get('/me', verifyAccessToken, UserController.getCurrentUser);
 

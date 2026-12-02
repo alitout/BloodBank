@@ -2,12 +2,14 @@ import React, { useCallback, useState, useEffect } from "react";
 import { useLanguage } from "./LanguageContext.jsx";
 import { useAuth } from "./AuthContext.jsx";
 import { useDataCache } from "./DataCacheContext.jsx";
-import { Clock, CheckCircle } from "lucide-react";
+import { CheckCircle } from "lucide-react";
 import { authAPI, API_BASE_URL, getAccessToken } from "../utils/api.js";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { AdminProfileRequestsTab } from "./AdminProfileRequestsTab.jsx";
 import AdminDonationApprovals from "./AdminDonationApprovals.jsx";
 import AdminRequestApprovals from "./AdminRequestApprovals.jsx";
+import AdminRequestEditApprovals from "./AdminRequestEditApprovals.jsx";
+import AdminRequestDeletionApprovals from "./AdminRequestDeletionApprovals.jsx";
 
 export const PendingVerification = () => {
   const { t, language } = useLanguage();
@@ -15,13 +17,13 @@ export const PendingVerification = () => {
   const [error, setError] = useState("");
   const { invalidateCache } = useDataCache();
   const [pendingUsers, setPendingUsers] = useState([]);
+  const [pendingDeletions, setPendingDeletions] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
   const location = useLocation();
-
-  const [pendingCounts, setPendingCounts,] = useState({ requestApprovals: 0, customHospitals: 0, profileRequests: 0, donations: 0, });
-  const [countsLoading, setCountsLoading,] = useState({ requestApprovals: true, customHospitals: true, profileRequests: true, donations: true, });
+  const [pendingCounts, setPendingCounts,] = useState({ requestApprovals: 0, customHospitals: 0, requestEdits: 0, profileRequests: 0, donations: 0, });
+  const [countsLoading, setCountsLoading,] = useState({ requestApprovals: true, customHospitals: true, requestEdits: true, profileRequests: true, donations: true, });
 
   useEffect(() => {
     if (!accessToken) {
@@ -30,6 +32,7 @@ export const PendingVerification = () => {
         customHospitals: false,
         profileRequests: false,
         donations: false,
+        requestEdits: false,
       });
 
       return undefined;
@@ -64,6 +67,30 @@ export const PendingVerification = () => {
               false,
 
             customHospitals:
+              false,
+          })
+        );
+      },
+      []
+    );
+
+  const handleRequestEditCountChange =
+    useCallback(
+      (count) => {
+        setPendingCounts(
+          (current) => ({
+            ...current,
+
+            requestEdits:
+              count,
+          })
+        );
+
+        setCountsLoading(
+          (current) => ({
+            ...current,
+
+            requestEdits:
               false,
           })
         );
@@ -195,23 +222,30 @@ export const PendingVerification = () => {
     fetchPendingUsers();
   }, [accessToken]);
 
+  const count = (key) => countsLoading[key] ? null : pendingCounts[key];
+  const categories = [
+    ["pending-custom-hospitals", t("pendingCustomHospitals"), count("customHospitals")],
+    ["blood-request-approvals", t("requestsReadyForApproval"), count("requestApprovals")],
+    ["request-deletion-approvals", t("requestDeletionApprovals"), pendingDeletions?.length],
+    ["request-edit-approvals", t("requestEditApprovals"), count("requestEdits")],
+    ["profile-requests", language === "ar" ? "طلبات الملف الشخصي" : "Profile Requests", count("profileRequests")],
+    ["donation-confirmations", language === "ar" ? "تأكيدات التبرع" : "Donation Confirmations", count("donations")],
+    ["profile-verifications", t("accountsPendingVerification"), loading || error ? null : pendingUsers.length],
+  ];
+  const requested = new URLSearchParams(location.search).get("section") || location.hash.slice(1);
+  const normalized = requested === "request-approvals" ? "blood-request-approvals" : requested;
+  const [activeSection, activeLabel] = categories.find(([id]) => id === normalized) || categories[1];
+
   useEffect(() => {
-    const section =
-      new URLSearchParams(location.search).get("section");
-
-    if (!section) {
-      return;
-    }
-
-    window.setTimeout(() => {
-      document
-        .getElementById(section)
-        ?.scrollIntoView({
-          behavior: "smooth",
-          block: "start"
-        });
-    }, 150);
-  }, [location.search, loading]);
+    if (!requested) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(activeSection)?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        block: "start",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeSection, requested, location.key]);
 
   const handleVerify = async (uid) => {
     try {
@@ -269,156 +303,46 @@ export const PendingVerification = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <a
-          href="#pending-custom-hospitals"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-4"
-        >
-          <p className="text-sm font-semibold text-amber-800">
-            {t(
-              "pendingCustomHospitals"
-            )}
-          </p>
+    <div id="admin-pending-review" className="pending-review space-y-6">
+      <nav aria-label={t("pendingTab")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {categories.map(([id, label, total]) => {
+          const search = new URLSearchParams(location.search);
+          search.set("section", id);
+          const selected = activeSection === id;
+          return (
+            <Link key={id} to={{ pathname: location.pathname, search: search.toString() }}
+              aria-current={selected ? "page" : undefined}
+              className={`rounded-xl border p-4 transition-colors ${selected
+                ? "border-red-400 bg-red-50 text-red-800"
+                : "border-slate-200 bg-white text-slate-800 hover:border-red-200"}`}>
+              <span className="block text-sm font-semibold">{label}</span>
+              <span className="mt-1 flex h-8 items-center text-2xl font-bold tabular-nums">
+                {total ?? <span className="loading-ring loading-ring--small" role="status" aria-label={t("loading")} />}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
 
-          <p className="mt-2 text-3xl font-bold text-amber-900">
-            {countsLoading
-              .customHospitals
-              ? "…"
-              : pendingCounts
-                .customHospitals}
-          </p>
-        </a>
-
-        <a
-          href="#request-approvals"
-          className="rounded-lg border border-red-200 bg-red-50 p-4"
-        >
-          <p className="text-sm font-semibold text-red-800">
-            {t(
-              "bloodRequestApprovals"
-            )}
-          </p>
-
-          <p className="mt-2 text-3xl font-bold text-red-900">
-            {countsLoading
-              .requestApprovals
-              ? "…"
-              : pendingCounts
-                .requestApprovals}
-          </p>
-        </a>
-
-        <a
-          href="#profile-requests"
-          className="rounded-lg border border-purple-200 bg-purple-50 p-4"
-        >
-          <p className="text-sm font-semibold text-purple-800">
-            {language === "ar"
-              ? "طلبات تعديل وحذف الملف"
-              : "Profile Requests"}
-          </p>
-          <p className="mt-2 text-3xl font-bold text-purple-900">
-            {countsLoading.profileRequests ? "…" : pendingCounts.profileRequests}
-          </p>
-        </a>
-
-        <a
-          href="#donation-confirmations"
-          className="rounded-lg border border-red-200 bg-red-50 p-4"
-        >
-          <p className="text-sm font-semibold text-red-800">
-            {language === "ar"
-              ? "تأكيدات التبرع"
-              : "Donation Confirmations"}
-          </p>
-          <p className="mt-2 text-3xl font-bold text-red-900">
-            {countsLoading.donations ? "…" : pendingCounts.donations}
-          </p>
-        </a>
-
-        <a
-          href="#profile-verifications"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-4"
-        >
-          <p className="text-sm font-semibold text-amber-800">
-            {language === "ar"
-              ? "التحقق من الحسابات"
-              : "Profile Verifications"}
-          </p>
-          <p className="mt-2 text-3xl font-bold text-amber-900">
-            {pendingUsers.length}
-          </p>
-        </a>
-      </div>
-
-      <section
-        id="blood-request-approvals"
-        className="scroll-mt-24 rounded-lg border border-slate-200 bg-white p-4"
-      >
-        <h3 className="mb-4 text-lg font-bold text-slate-900">
-          {t(
-            "bloodRequestApprovals"
-          )}{" "}
-          (
-          {countsLoading
-            .requestApprovals
-            ? "…"
-            : pendingCounts
-              .requestApprovals}
-          )
-        </h3>
-
-        <AdminRequestApprovals
-          onCountsChange={
-            handleRequestCountsChange
-          }
-        />
-      </section>
-
-      <section
-        id="profile-requests"
-        className="scroll-mt-24 rounded-lg border border-slate-200 bg-white p-4"
-      >
-        <h3 className="mb-4 text-lg font-bold text-slate-900">
-          {language === "ar"
-            ? `طلبات الملف الشخصي (${countsLoading.profileRequests ? "…" : pendingCounts.profileRequests})`
-            : `Profile Requests (${countsLoading.profileRequests ? "…" : pendingCounts.profileRequests})`}
-        </h3>
-
-        <AdminProfileRequestsTab pendingOnly onPendingCountChange={handleProfileCountChange} />
-      </section>
-
-      <section
-        id="donation-confirmations"
-        className="scroll-mt-24"
-      >
-        <h3 className="mb-4 text-lg font-bold text-slate-900">
-          {language === "ar"
-            ? `تأكيدات التبرع (${countsLoading.donations ? "…" : pendingCounts.donations})`
-            : `Donation Confirmations (${countsLoading.donations ? "…" : pendingCounts.donations})`}
-        </h3>
-
-        <AdminDonationApprovals onPendingCountChange={handleDonationCountChange} />
-      </section>
-      <section
-        id="profile-verifications"
-        className="scroll-mt-24 space-y-4"
-      >
-        <div className="bg-gradient-to-r from-amber-600 to-orange-600 rounded-lg p-6 text-white">
-          <div className="flex items-center gap-4">
-            <Clock className="w-12 h-12 text-amber-200" />
-            <div>
-              <h3 className="text-xl font-bold">
-                {t("pendingTab")}
-              </h3>
-              <p className="text-sm text-amber-100">
-                {t("accountsPendingVerification")}
-              </p>
-            </div>
-          </div>
+      <section id={activeSection} className="scroll-mt-24 space-y-4">
+        <h3 className="text-lg font-bold text-slate-900">{activeLabel}</h3>
+        <div hidden={!["pending-custom-hospitals", "blood-request-approvals"].includes(activeSection)}>
+          <AdminRequestApprovals section={activeSection} deletionRequests={pendingDeletions}
+            onCountsChange={handleRequestCountsChange} />
         </div>
-
+        <div hidden={activeSection !== "request-deletion-approvals"}>
+          <AdminRequestDeletionApprovals onRequestsChange={setPendingDeletions} />
+        </div>
+        <div hidden={activeSection !== "request-edit-approvals"}>
+          <AdminRequestEditApprovals onPendingCountChange={handleRequestEditCountChange} />
+        </div>
+        <div hidden={activeSection !== "profile-requests"}>
+          <AdminProfileRequestsTab pendingOnly onPendingCountChange={handleProfileCountChange} />
+        </div>
+        <div hidden={activeSection !== "donation-confirmations"}>
+          <AdminDonationApprovals onPendingCountChange={handleDonationCountChange} />
+        </div>
+        <div hidden={activeSection !== "profile-verifications"} className="space-y-4">
         {message && (
           <div className={`p-4 rounded-lg font-semibold ${messageType === "success"
             ? "bg-green-50 border border-green-200 text-green-800"
@@ -433,7 +357,9 @@ export const PendingVerification = () => {
           </div>
         )}
         {loading ? (
-          <div className="text-center py-8 text-slate-500">{t("loading")}</div>
+          <div className="text-center py-8" role="status" aria-label={t("loading")}>
+            <span className="loading-ring loading-ring--large" aria-hidden="true" />
+          </div>
         ) : pendingUsers.length === 0 ? (
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-8 text-center">
             <CheckCircle className="w-12 h-12 text-blue-600 mx-auto mb-3" />
@@ -442,57 +368,25 @@ export const PendingVerification = () => {
             </p>
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-slate-100 ">
-                  <tr>
-                    <th className="px-6 py-3 text-center text-sm font-semibold text-slate-900">{t("name")}</th>
-                    <th className="px-6 py-3 text-center text-sm font-semibold text-slate-900">{t("email")}</th>
-                    <th className="px-6 py-3 text-center text-sm font-semibold text-slate-900">{t("type")}</th>
-                    <th className="px-6 py-3 text-center text-sm font-semibold text-slate-900">{t("registrationDate")}</th>
-                    <th className="px-6 py-3 text-center text-sm font-semibold text-slate-900">{t("action")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {pendingUsers.map(pUser => (
-                    <tr key={pUser.uid} className="hover:bg-slate-50">
-                      <td className="px-6 py-4 text-sm text-center">
-                        <p className="font-semibold text-slate-900">
-                          {pUser.role === "donor"
-                            ? `${pUser.fname} ${pUser.lname}`
-                            : pUser.role === "hospital"
-                              ? pUser.hospitalName
-                              : `${pUser.superAdminFName} ${pUser.superAdminLName}`}
-                        </p>
-                      </td>
-                      <td className="px-6 py-4 text-sm text-center">{pUser.email}</td>
-                      <td className="px-6 py-4 text-sm text-center">
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${pUser.role === "donor" ? "bg-blue-100 text-blue-800" :
-                          pUser.role === "hospital" ? "bg-red-100 text-red-800" :
-                            "bg-purple-100 text-purple-800"
-                          }`}>
-                          {t(`role_${pUser.role}`)}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-sm text-center">
-                        {new Date(pUser.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-center">
-                        <button
-                          onClick={() => handleVerify(pUser.uid)}
-                          className="bg-green-600 text-white px-4 py-2 rounded font-semibold hover:bg-green-700 transition text-xs"
-                        >
-                          {t("verify")}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <div className="space-y-4">
+            {pendingUsers.map((pUser) => (
+              <article key={pUser.uid} className="pending-review-card">
+                <h4 className="font-bold text-slate-900">
+                  {pUser.role === "donor" ? [pUser.fname, pUser.lname].filter(Boolean).join(" ")
+                    : pUser.role === "hospital" ? pUser.hospitalName
+                    : [pUser.superAdminFName, pUser.superAdminLName].filter(Boolean).join(" ")}
+                </h4>
+                <p className="mt-1 break-all text-sm">{pUser.email}</p>
+                <p className="mt-2 text-sm">{t(`role_${pUser.role}`)} · {new Date(pUser.createdAt).toLocaleDateString()}</p>
+                <button type="button" onClick={() => handleVerify(pUser.uid)}
+                  className="mt-4 rounded-lg bg-green-600 px-4 py-2 font-semibold text-white hover:bg-green-700">
+                  {t("verify")}
+                </button>
+              </article>
+            ))}
           </div>
         )}
+        </div>
       </section>
     </div>
   );

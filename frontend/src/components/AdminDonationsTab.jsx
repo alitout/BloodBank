@@ -3,7 +3,7 @@ import { useContext } from 'react';
 import { useAuth, AuthProvider } from './AuthContext';
 import { LanguageProvider, useLanguage } from './LanguageContext';
 import { useDataCache } from './DataCacheContext';
-import { BarChart3, Loader } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import { API_BASE_URL, getAccessToken } from '../utils/api.js';
 import AdminDonationApprovals from './AdminDonationApprovals.jsx';
 
@@ -83,7 +83,7 @@ export default function AdminDonationsTab() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader className="animate-spin text-red-600" />
+        <span className="loading-ring loading-ring--large" aria-hidden="true" />
       </div>
     );
   }

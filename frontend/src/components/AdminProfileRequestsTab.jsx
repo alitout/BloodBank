@@ -1,3 +1,4 @@
+import { useTextPrompt } from "./TextPrompt.jsx";
 import React, { useCallback, useState, useEffect, useRef } from "react";
 import { useLanguage } from "./LanguageContext.jsx";
 import { useAuth } from "./AuthContext.jsx";
@@ -9,10 +10,12 @@ import { formatDateDDMMYYYY, } from "../utils/dateFormat.js";
 
 export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountChange, }) => {
   const { t, language } = useLanguage();
+  const promptText = useTextPrompt();
   const { user, accessToken } = useAuth();
   const { getCachedData, invalidateCache } = useDataCache();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [countReady, setCountReady] = useState(false);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const requestInProgressRef = useRef(false);
@@ -30,6 +33,7 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
   }, []);
 
   useEffect(() => {
+    if (!countReady) return;
     const safeRequests =
       Array.isArray(requests)
         ? requests
@@ -46,6 +50,7 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
       pendingCount
     );
   }, [
+    countReady,
     requests,
     onPendingCountChange,
   ]);
@@ -145,6 +150,7 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
                 : []
             );
 
+            setCountReady(true);
             setError("");
           }
         } catch (fetchError) {
@@ -203,7 +209,7 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
             showLoader: false,
           });
         },
-        10000
+        5000
       );
 
     const handlePendingUpdate =
@@ -214,12 +220,15 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
         });
       };
 
+    window.addEventListener("focus", handlePendingUpdate);
+
     window.addEventListener(
       "admin-pending-updated",
       handlePendingUpdate
     );
 
     return () => {
+      window.removeEventListener("focus", handlePendingUpdate);
       window.clearInterval(
         intervalId
       );
@@ -298,7 +307,7 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
   };
 
   const handleReject = async (requestId) => {
-    const rejectionReason = window.prompt(
+    const rejectionReason = await promptText(
       language === "ar"
         ? "اكتب سبب رفض طلب تعديل الملف الشخصي:"
         : "Enter the reason for rejecting this profile request:"
@@ -542,8 +551,8 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
     displayedRequests.length === 0
   ) {
     return (
-      <div className="py-8 text-center text-slate-500">
-        {t("loading")}
+      <div className="py-8 text-center" role="status" aria-label={t("loading")}>
+        <span className="loading-ring loading-ring--large" aria-hidden="true" />
       </div>
     );
   }
@@ -558,6 +567,27 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
           <p className="text-slate-600 font-semibold">
             {t("noPendingRequests")}
           </p>
+        </div>
+      ) : pendingOnly ? (
+        <div className="space-y-4">
+          {displayedRequests.map((request) => (
+            <article key={request._id || request.id} className="pending-review-card">
+              <h4 className="break-all font-bold text-slate-900">{request.email}</h4>
+              <p className="mt-1 text-sm">{getRequestTypeDisplay(request.requestType)} · {formatDateDDMMYYYY(request.createdAt)}</p>
+              <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                {columns.find(({ key }) => key === "changes").render(request.changes, request)}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-3">
+                {actions.map((action, index) => (
+                  <button key={action.label} type="button" disabled={action.disabled(request)}
+                    onClick={() => action.onClick(request)}
+                    className={`rounded-lg px-4 py-2 font-semibold text-white disabled:opacity-50 ${index === 0 ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"}`}>
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            </article>
+          ))}
         </div>
       ) : (
         <ConfigurableTable

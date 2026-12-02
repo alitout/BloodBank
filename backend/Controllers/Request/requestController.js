@@ -5,7 +5,9 @@ import Hospital from "../../models/Hospital.js";
 import { Notification } from '../../models/Notification.js';
 import { assessDonorForRequest, findPlatformEligibleDonorsForRequest, getApprovedDonationHistory, } from "../../services/donorEligibilityService.js";
 import { randomUUID, } from "node:crypto";
+import validator from "validator";
 import { resolveRequestHospital, } from "../../services/requestHospitalService.js";
+import { hasPendingProfileUpdate } from "../../services/profileCompletionService.js";
 
 const attachRequesterContacts =
   async (requests) => {
@@ -80,21 +82,354 @@ const attachRequesterContacts =
     );
   };
 
+const REQUEST_EDITABLE_FIELDS = [
+  "fname",
+  "fatherName",
+  "lname",
+  "bloodGenre",
+  "bloodType",
+  "transportationAvailable",
+  "unitsNeeded",
+  "date",
+  "description",
+  "relationToPatient",
+];
+
+const VALID_BLOOD_GENRES =
+  new Set([
+    "whole_blood",
+    "plasma",
+    "platelets",
+  ]);
+
+const VALID_BLOOD_TYPES =
+  new Set([
+    "A+",
+    "A-",
+    "B+",
+    "B-",
+    "AB+",
+    "AB-",
+    "O+",
+    "O-",
+  ]);
+
+const createRequestError = (
+  message,
+  statusCode = 400,
+  code = null
+) => {
+  const error =
+    new Error(message);
+
+  error.statusCode =
+    statusCode;
+
+  error.code =
+    code;
+
+  return error;
+};
+
+const buildPendingEditChanges = (
+  request,
+  submittedData
+) => {
+  const changes = {};
+
+  const hasField =
+    (field) =>
+      Object.prototype
+        .hasOwnProperty
+        .call(
+          submittedData,
+          field
+        );
+
+  const readRequiredText = (
+    field,
+    maximumLength = 150
+  ) => {
+    if (!hasField(field)) {
+      return;
+    }
+
+    const value =
+      String(
+        submittedData[field] ??
+        ""
+      ).trim();
+
+    if (!value) {
+      throw createRequestError(
+        `${field} is required.`,
+        400,
+        "REQUIRED_EDIT_FIELD"
+      );
+    }
+
+    if (
+      value.length >
+      maximumLength
+    ) {
+      throw createRequestError(
+        `${field} exceeds the allowed length.`,
+        400,
+        "EDIT_FIELD_TOO_LONG"
+      );
+    }
+
+    if (
+      value !==
+      String(
+        request[field] ??
+        ""
+      )
+    ) {
+      changes[field] =
+        value;
+    }
+  };
+
+  readRequiredText(
+    "fname",
+    100
+  );
+
+  readRequiredText(
+    "fatherName",
+    100
+  );
+
+  readRequiredText(
+    "lname",
+    100
+  );
+
+  readRequiredText(
+    "relationToPatient",
+    200
+  );
+
+  if (
+    hasField(
+      "bloodGenre"
+    )
+  ) {
+    const bloodGenre =
+      String(
+        submittedData
+          .bloodGenre ||
+        ""
+      ).trim();
+
+    if (
+      !VALID_BLOOD_GENRES
+        .has(bloodGenre)
+    ) {
+      throw createRequestError(
+        "Invalid blood genre.",
+        400,
+        "INVALID_BLOOD_GENRE"
+      );
+    }
+
+    if (
+      bloodGenre !==
+      request.bloodGenre
+    ) {
+      changes.bloodGenre =
+        bloodGenre;
+    }
+  }
+
+  if (
+    hasField(
+      "bloodType"
+    )
+  ) {
+    const bloodType =
+      String(
+        submittedData
+          .bloodType ||
+        ""
+      ).trim();
+
+    if (
+      !VALID_BLOOD_TYPES
+        .has(bloodType)
+    ) {
+      throw createRequestError(
+        "Invalid blood type.",
+        400,
+        "INVALID_BLOOD_TYPE"
+      );
+    }
+
+    if (
+      bloodType !==
+      request.bloodType
+    ) {
+      changes.bloodType =
+        bloodType;
+    }
+  }
+
+  if (
+    hasField(
+      "transportationAvailable"
+    )
+  ) {
+    if (
+      typeof submittedData
+        .transportationAvailable !==
+      "boolean"
+    ) {
+      throw createRequestError(
+        "Transportation availability must be a Boolean value.",
+        400,
+        "INVALID_TRANSPORTATION_AVAILABILITY"
+      );
+    }
+
+    if (
+      submittedData
+        .transportationAvailable !==
+      request
+        .transportationAvailable
+    ) {
+      changes
+        .transportationAvailable =
+        submittedData
+          .transportationAvailable;
+    }
+  }
+
+  if (
+    hasField(
+      "unitsNeeded"
+    )
+  ) {
+    const unitsNeeded =
+      Number(
+        submittedData
+          .unitsNeeded
+      );
+
+    if (
+      !Number.isInteger(
+        unitsNeeded
+      ) ||
+      unitsNeeded < 1 ||
+      unitsNeeded > 50
+    ) {
+      throw createRequestError(
+        "Units needed must be an integer between 1 and 50.",
+        400,
+        "INVALID_UNITS_NEEDED"
+      );
+    }
+
+    if (
+      unitsNeeded !==
+      request.unitsNeeded
+    ) {
+      changes.unitsNeeded =
+        unitsNeeded;
+    }
+  }
+
+  if (
+    hasField("date")
+  ) {
+    const date =
+      String(
+        submittedData.date ||
+        ""
+      ).trim();
+
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/
+        .test(date)
+    ) {
+      throw createRequestError(
+        "Invalid request date.",
+        400,
+        "INVALID_REQUEST_DATE"
+      );
+    }
+
+    const parsedDate =
+      new Date(
+        `${date}T00:00:00.000Z`
+      );
+
+    if (
+      Number.isNaN(
+        parsedDate.getTime()
+      )
+    ) {
+      throw createRequestError(
+        "Invalid request date.",
+        400,
+        "INVALID_REQUEST_DATE"
+      );
+    }
+
+    if (
+      date !==
+      request.date
+    ) {
+      changes.date =
+        date;
+    }
+  }
+
+  if (
+    hasField(
+      "description"
+    )
+  ) {
+    const description =
+      String(
+        submittedData
+          .description ??
+        ""
+      ).trim();
+
+    if (
+      description.length >
+      1000
+    ) {
+      throw createRequestError(
+        "Description exceeds the allowed length.",
+        400,
+        "DESCRIPTION_TOO_LONG"
+      );
+    }
+
+    if (
+      description !==
+      String(
+        request.description ||
+        ""
+      )
+    ) {
+      changes.description =
+        description;
+    }
+  }
+
+  return changes;
+};
+
 // Get all blood requests
 const getAllRequesters =
   async (req, res) => {
     try {
-      const requestQuery =
-        req.user?.role ===
-          "donor"
-          ? {
-            status:
-              "pending",
-
-            approvalStatus:
-              "approved",
-          }
-          : {};
+      const requestQuery = req.user?.role === "super_admin"
+        ? {}
+        : { status: "pending", approvalStatus: "approved" };
 
       const requesters =
         await Requester.find(
@@ -628,6 +963,13 @@ const assignRequestToDonor = async (req, res) => {
     if (!donor) {
       return res.status(404).json({
         error: 'Donor not found'
+      });
+    }
+
+    if (await hasPendingProfileUpdate(donor.uid)) {
+      return res.status(403).json({
+        error: "This donor's profile changes are awaiting re-verification.",
+        code: "PROFILE_UPDATE_PENDING",
       });
     }
 
@@ -1206,14 +1548,22 @@ const getDonorNotifications = async (req, res) => {
       adminId: null
     };
 
-    const notifications = await Notification.find(donorFilter)
-      .sort({ createdAt: -1 })
-      .populate('requestId', 'bloodType hospital unitsNeeded status');
-
-    const unreadCount = await Notification.countDocuments({
-      ...donorFilter,
-      read: false
-    });
+    const [rows, unreadCount] = await Promise.all([
+      Notification.find(donorFilter)
+        .sort({ createdAt: -1 })
+        .populate('requestId', 'bloodType hospital unitsNeeded status')
+        .lean(),
+      Notification.countDocuments({ ...donorFilter, read: false }),
+    ]);
+    // Notification clients render these strings as plain text.
+    const notifications = rows.map((row) => ({
+      ...row,
+      // Legacy messages can contain an escaped apostrophe with a literal backslash.
+      message: validator.unescape((row.message ?? "").replace(
+        /\\?(?:&(?:amp;)*(?:#x0*27|#0*39|apos);)|\\'/gi,
+        "'"
+      )),
+    }));
 
     console.log(`[NOTIFICATION] Retrieved ${notifications.length} notifications for donor ${donorId}`);
     res.json({ notifications, unreadCount });
@@ -1234,7 +1584,7 @@ const markNotificationAsRead = async (req, res) => {
     }
 
     const notification = await Notification.findOneAndUpdate(
-      { _id: notificationId, donorId },
+      { _id: notificationId, donorId, adminId: null },
       {
         read: true,
         readAt: new Date()
@@ -1288,6 +1638,7 @@ const findAndNotifyMatchingDonors =
             $in: donorUids,
           },
           type: "request_available",
+          actionTaken: false,
         })
           .select("donorId")
           .lean();
@@ -1844,6 +2195,930 @@ const getRequesterById =
     }
   };
 
+const submitRequestEdit =
+  async (req, res) => {
+    try {
+      const donorUid =
+        req.user?.uid;
+
+      if (!donorUid) {
+        return res
+          .status(401)
+          .json({
+            error:
+              "Authentication required",
+          });
+      }
+
+      const request =
+        await Requester.findOne({
+          _id:
+            req.params.id,
+
+          createdByUid:
+            donorUid,
+        });
+
+      if (!request) {
+        return res
+          .status(404)
+          .json({
+            error:
+              "Blood request not found",
+          });
+      }
+
+      if (
+        request
+          .approvalStatus !==
+        "approved"
+      ) {
+        return res
+          .status(409)
+          .json({
+            error:
+              "Only an approved blood request can be edited.",
+
+            code:
+              "REQUEST_NOT_APPROVED",
+          });
+      }
+
+      if (
+        request.status !==
+        "pending"
+      ) {
+        return res
+          .status(409)
+          .json({
+            error:
+              "This blood request is no longer active.",
+
+            code:
+              "REQUEST_NOT_ACTIVE",
+          });
+      }
+
+      if (
+        request
+          .assignedDonors
+          ?.length > 0
+      ) {
+        return res
+          .status(409)
+          .json({
+            error:
+              "A request with assigned donors cannot be edited.",
+
+            code:
+              "REQUEST_HAS_ASSIGNMENTS",
+          });
+      }
+
+      if (
+        request
+          .pendingEdit
+          ?.status ===
+        "pending"
+      ) {
+        return res
+          .status(409)
+          .json({
+            error:
+              "An edit request is already waiting for administrator approval.",
+
+            code:
+              "EDIT_ALREADY_PENDING",
+          });
+      }
+
+      if (
+        request
+          .deletionRequest
+          ?.status ===
+        "pending"
+      ) {
+        return res
+          .status(409)
+          .json({
+            error:
+              "This request already has a pending cancellation request.",
+
+            code:
+              "DELETION_ALREADY_PENDING",
+          });
+      }
+
+      const submittedFields =
+        Object.fromEntries(
+          Object.entries(
+            req.body || {}
+          ).filter(
+            ([field]) =>
+              REQUEST_EDITABLE_FIELDS
+                .includes(field)
+          )
+        );
+
+      const changes =
+        buildPendingEditChanges(
+          request,
+          submittedFields
+        );
+
+      if (
+        Object.keys(changes)
+          .length === 0
+      ) {
+        return res
+          .status(400)
+          .json({
+            error:
+              "No changes were detected.",
+
+            code:
+              "NO_REQUEST_CHANGES",
+          });
+      }
+
+      const requestedAt =
+        new Date();
+
+      request.pendingEdit = {
+        changes,
+        status:
+          "pending",
+
+        requestedAt,
+
+        processedAt:
+          null,
+
+        processedBy:
+          null,
+
+        rejectionReason:
+          null,
+      };
+
+      await request.save();
+
+      try {
+        const admins =
+          await User.find({
+            role:
+              "super_admin",
+          })
+            .select("uid")
+            .lean();
+
+        if (
+          admins.length > 0
+        ) {
+          await Notification
+            .insertMany(
+              admins.map(
+                (admin) => ({
+                  adminId:
+                    admin.uid,
+
+                  donorId:
+                    null,
+
+                  requestId:
+                    request._id,
+
+                  type:
+                    "request_edit_submitted",
+
+                  title:
+                    "Blood Request Edit Requires Approval",
+
+                  message:
+                    `${req.user.email || donorUid} submitted changes to a blood request.`,
+
+                  read:
+                    false,
+
+                  actionTaken:
+                    false,
+                })
+              )
+            );
+        }
+      } catch (
+      notificationError
+      ) {
+        console.error(
+          "[REQUEST EDIT] Saved, but admin notification failed:",
+          notificationError
+        );
+      }
+
+      const [
+        requestWithContact,
+      ] =
+        await attachRequesterContacts([
+          request,
+        ]);
+
+      return res
+        .status(201)
+        .json({
+          message:
+            "Request changes were submitted for administrator approval.",
+
+          requester:
+            requestWithContact,
+        });
+    } catch (error) {
+      console.error(
+        "[REQUEST EDIT] Submit:",
+        error
+      );
+
+      return res
+        .status(
+          error.statusCode ||
+          500
+        )
+        .json({
+          error:
+            error.statusCode
+              ? error.message
+              : "Failed to submit request changes",
+
+          ...(error.code
+            ? {
+              code:
+                error.code,
+            }
+            : {}),
+        });
+    }
+  };
+
+const getPendingRequestEdits =
+  async (req, res) => {
+    try {
+      const requests =
+        await Requester.find({
+          "pendingEdit.status":
+            "pending",
+        }).sort({
+          "pendingEdit.requestedAt":
+            -1,
+        });
+
+      const enrichedRequests =
+        await attachRequesterContacts(
+          requests
+        );
+
+      return res.json({
+        requests:
+          enrichedRequests,
+
+        total:
+          enrichedRequests.length,
+      });
+    } catch (error) {
+      console.error(
+        "[REQUEST EDIT] Pending fetch:",
+        error
+      );
+
+      return res
+        .status(500)
+        .json({
+          error:
+            "Failed to load pending request edits",
+        });
+    }
+  };
+
+const approveRequestEdit =
+  async (req, res) => {
+    try {
+      const request =
+        await Requester.findOne({
+          _id: req.params.id,
+          "pendingEdit.status": "pending",
+        });
+
+      if (!request) {
+        return res
+          .status(404)
+          .json({
+            error:
+              "Pending request edit not found",
+          });
+      }
+
+      /*
+       * Recheck at processing time to prevent
+       * an assignment/edit race condition.
+       */
+      if (request.status !== "pending") {
+        return res
+          .status(409)
+          .json({
+            error: "This request is no longer active.",
+            code: "REQUEST_NOT_ACTIVE",
+          });
+      }
+
+      if (request.assignedDonors?.length > 0) {
+        return res
+          .status(409)
+          .json({
+            error: "This request now has assigned donors and cannot be edited.",
+            code: "REQUEST_HAS_ASSIGNMENTS",
+          });
+      }
+
+      if (request.deletionRequest?.status === "pending") {
+        return res
+          .status(409)
+          .json({
+            error: "Process the pending cancellation request first.",
+            code: "DELETION_ALREADY_PENDING",
+          });
+      }
+
+      const approvedChanges = request.pendingEdit?.changes || {};
+
+      const safeChanges =
+        Object.fromEntries(
+          Object.entries(
+            approvedChanges
+          ).filter(
+            ([field]) =>
+              REQUEST_EDITABLE_FIELDS
+                .includes(field)
+          )
+        );
+
+      if (
+        Object.keys(safeChanges).length === 0) {
+        return res
+          .status(409)
+          .json({
+            error:
+              "The pending edit contains no valid changes.",
+
+            code:
+              "NO_VALID_EDIT_CHANGES",
+          });
+      }
+
+      for (
+        const [field, value,] of Object.entries(safeChanges)) {
+        request.set(
+          field,
+          value
+        );
+      }
+
+      const processedAt = new Date();
+      request.pendingEdit.status = "approved";
+      request.pendingEdit.processedAt = processedAt;
+      request.pendingEdit.processedBy = req.user.uid;
+      request.pendingEdit.rejectionReason = null;
+
+      await request.save();
+
+      const notificationResults =
+        await Promise.allSettled([
+          Notification.updateMany(
+            {
+              requestId: request._id,
+              type: "request_edit_submitted",
+              actionTaken: false,
+            },
+            {
+              $set: {
+                read: true,
+                readAt: processedAt,
+                actionTaken: true,
+                action: "approved",
+              },
+            }
+          ),
+
+          Notification.create({
+            donorId: request.createdByUid,
+            adminId: null,
+            requestId: request._id,
+            type: "request_edit_approved",
+            title: "Blood Request Changes Approved",
+            message: "Your requested blood request changes were approved.",
+            read: false,
+            actionTaken: false,
+          }),
+        ]);
+
+      for (
+        const result
+        of notificationResults
+      ) {
+        if (result.status === "rejected") {
+          console.error(
+            "[REQUEST EDIT] Approval notification failed:",
+            result.reason
+          );
+        }
+      }
+
+      /*
+       * Notify donors who may have become newly
+       * eligible after blood details changed.
+       */
+      try {
+        await Notification.updateMany(
+          {
+            requestId: request._id,
+            type: "request_available",
+            actionTaken: false,
+          },
+          {
+            $set: {
+              read: true,
+              readAt: processedAt,
+              actionTaken: true,
+            },
+          }
+        );
+
+        await findAndNotifyMatchingDonors(
+          request
+        );
+      } catch (matchingError) {
+        console.error(
+          "[REQUEST EDIT] Matching refresh failed:",
+          matchingError
+        );
+      }
+
+      const [
+        requestWithContact,] = await attachRequesterContacts([request,]);
+      return res.json({
+        message: "Request changes approved",
+        requester: requestWithContact,
+      });
+    } catch (error) {
+      console.error(
+        "[REQUEST EDIT] Approve:",
+        error
+      );
+
+      const statusCode =
+        error.name === "ValidationError" ? 400 : 500;
+
+      return res
+        .status(statusCode)
+        .json({
+          error:
+            statusCode === 400
+              ? error.message
+              : "Failed to approve request changes",
+        });
+    }
+  };
+
+const rejectRequestEdit =
+  async (req, res) => {
+    try {
+      const rejectionReason =
+        typeof req.body
+          ?.rejectionReason ===
+          "string"
+          ? req.body
+            .rejectionReason
+            .trim()
+          : "";
+
+      if (!rejectionReason) {
+        return res
+          .status(400)
+          .json({
+            error:
+              "A rejection reason is required.",
+          });
+      }
+
+      if (
+        rejectionReason.length >
+        500
+      ) {
+        return res
+          .status(400)
+          .json({
+            error:
+              "The rejection reason cannot exceed 500 characters.",
+          });
+      }
+
+      const request =
+        await Requester.findOne({
+          _id:
+            req.params.id,
+
+          "pendingEdit.status":
+            "pending",
+        });
+
+      if (!request) {
+        return res
+          .status(404)
+          .json({
+            error:
+              "Pending request edit not found",
+          });
+      }
+
+      const processedAt =
+        new Date();
+
+      request
+        .pendingEdit
+        .status =
+        "rejected";
+
+      request
+        .pendingEdit
+        .processedAt =
+        processedAt;
+
+      request
+        .pendingEdit
+        .processedBy =
+        req.user.uid;
+
+      request
+        .pendingEdit
+        .rejectionReason =
+        rejectionReason;
+
+      await request.save();
+
+      const notificationResults =
+        await Promise.allSettled([
+          Notification.updateMany(
+            {
+              requestId:
+                request._id,
+
+              type:
+                "request_edit_submitted",
+
+              actionTaken:
+                false,
+            },
+            {
+              $set: {
+                read:
+                  true,
+
+                readAt:
+                  processedAt,
+
+                actionTaken:
+                  true,
+
+                action:
+                  "rejected",
+              },
+            }
+          ),
+
+          Notification.create({
+            donorId:
+              request
+                .createdByUid,
+
+            adminId:
+              null,
+
+            requestId:
+              request._id,
+
+            type:
+              "request_edit_rejected",
+
+            title:
+              "Blood Request Changes Rejected",
+
+            message:
+              `Your requested changes were rejected: ${rejectionReason}`,
+
+            read:
+              false,
+
+            actionTaken:
+              false,
+          }),
+        ]);
+
+      for (
+        const result
+        of notificationResults
+      ) {
+        if (
+          result.status ===
+          "rejected"
+        ) {
+          console.error(
+            "[REQUEST EDIT] Rejection notification failed:",
+            result.reason
+          );
+        }
+      }
+
+      const [
+        requestWithContact,
+      ] =
+        await attachRequesterContacts([
+          request,
+        ]);
+
+      return res.json({
+        message:
+          "Request changes rejected",
+
+        requester:
+          requestWithContact,
+      });
+    } catch (error) {
+      console.error(
+        "[REQUEST EDIT] Reject:",
+        error
+      );
+
+      return res
+        .status(500)
+        .json({
+          error:
+            "Failed to reject request changes",
+        });
+    }
+  };
+
+const submitRequestDeletion = async (req, res) => {
+  try {
+    const donorUid = req.user?.uid;
+
+    const reason =
+      typeof req.body?.reason === "string"
+        ? req.body.reason.trim()
+        : "";
+
+    if (!donorUid) {
+      return res.status(401).json({
+        error: "Authentication required",
+      });
+    }
+
+    if (!reason) {
+      return res.status(400).json({
+        error: "A deletion reason is required.",
+        code: "DELETION_REASON_REQUIRED",
+      });
+    }
+
+    if (reason.length > 500) {
+      return res.status(400).json({
+        error: "The deletion reason cannot exceed 500 characters.",
+        code: "DELETION_REASON_TOO_LONG",
+      });
+    }
+
+    const request = await Requester.findOne({
+      _id: req.params.id,
+      createdByUid: donorUid,
+    });
+
+    if (!request) {
+      return res.status(404).json({
+        error: "Blood request not found",
+      });
+    }
+
+    if (request.status !== "pending") {
+      return res.status(409).json({
+        error: "A fulfilled or cancelled request cannot be deleted.",
+        code: "REQUEST_NOT_ACTIVE",
+      });
+    }
+
+    if (request.assignedDonors?.length > 0) {
+      return res.status(409).json({
+        error: "This request cannot be deleted because donors are assigned.",
+        code: "REQUEST_HAS_ASSIGNMENTS",
+      });
+    }
+
+    const linkedDonationExists = await Donation.exists({
+      requestId: request._id,
+    });
+
+    if (linkedDonationExists) {
+      return res.status(409).json({
+        error: "This request cannot be deleted because donation history exists.",
+        code: "REQUEST_HAS_DONATIONS",
+      });
+    }
+
+    if (request.pendingEdit?.status === "pending") {
+      return res.status(409).json({
+        error: "Process the pending edit before requesting deletion.",
+        code: "EDIT_ALREADY_PENDING",
+      });
+    }
+
+    if (request.deletionRequest?.status === "pending") {
+      return res.status(409).json({
+        error: "A deletion request is already awaiting administrator approval.",
+        code: "DELETION_ALREADY_PENDING",
+      });
+    }
+
+    request.deletionRequest = {
+      status: "pending",
+      requestedAt: new Date(),
+      processedAt: null,
+      processedBy: null,
+      reason,
+      rejectionReason: null,
+    };
+
+    await request.save();
+
+    try {
+      const admins = await User.find({
+        role: "super_admin",
+      })
+        .select("uid")
+        .lean();
+
+      if (admins.length > 0) {
+        await Notification.insertMany(
+          admins.map((admin) => ({
+            adminId: admin.uid,
+            donorId: null,
+            requestId: request._id,
+            type: "request_deletion_submitted",
+            title: "Blood Request Deletion Requires Approval",
+            message:
+              `${req.user.email || donorUid} requested deletion of a blood request.`,
+            read: false,
+            actionTaken: false,
+          }))
+        );
+      }
+    } catch (notificationError) {
+      console.error(
+        "[REQUEST DELETION] Request saved, but admin notification failed:",
+        notificationError
+      );
+    }
+
+    const [requestWithContact] =
+      await attachRequesterContacts([request]);
+
+    return res.status(201).json({
+      message:
+        "Deletion request submitted for administrator approval.",
+      requester: requestWithContact,
+    });
+  } catch (error) {
+    console.error(
+      "[REQUEST DELETION] Submit:",
+      error
+    );
+
+    return res.status(500).json({
+      error: "Failed to submit the request deletion",
+    });
+  }
+};
+
+const getPendingRequestDeletions = async (req, res) => {
+  try {
+    const requests = await Requester.find({
+      "deletionRequest.status": "pending",
+    }).sort({
+      "deletionRequest.requestedAt": -1,
+    });
+
+    const enrichedRequests =
+      await attachRequesterContacts(requests);
+
+    return res.json({
+      requests: enrichedRequests,
+      total: enrichedRequests.length,
+    });
+  } catch (error) {
+    console.error(
+      "[REQUEST DELETION] Pending fetch:",
+      error
+    );
+
+    return res.status(500).json({
+      error: "Failed to load pending request deletions",
+    });
+  }
+};
+
+const reviewRequestDeletion = (approved) => async (req, res) => {
+  const rejectionReason = typeof req.body?.rejectionReason === "string"
+    ? req.body.rejectionReason.trim() : "";
+
+  if (!approved && (!rejectionReason || rejectionReason.length > 500)) {
+    return res.status(400).json({ error: "Enter a rejection reason of 1–500 characters." });
+  }
+
+  const requestedAt = req.body?.requestedAt;
+  if (requestedAt !== undefined &&
+      (typeof requestedAt !== "string" || !Number.isFinite(Date.parse(requestedAt)))) {
+    return res.status(400).json({ error: "Invalid deletion request date." });
+  }
+
+  try {
+    const request = await Requester.db.transaction(async (session) => {
+      const query = { _id: req.params.id, "deletionRequest.status": "pending" };
+      if (requestedAt !== undefined) query["deletionRequest.requestedAt"] = new Date(requestedAt);
+      const request = await Requester.findOne(query).session(session);
+      if (!request) throw createRequestError("This deletion request is no longer pending.", 409);
+
+      const processedAt = new Date();
+      if (approved) {
+        if (request.status !== "pending") {
+          throw createRequestError("This request is no longer active.", 409, "REQUEST_NOT_ACTIVE");
+        }
+        if (request.assignedDonors?.length) {
+          throw createRequestError("Assigned donors prevent deletion.", 409, "REQUEST_HAS_ASSIGNMENTS");
+        }
+        if (await Donation.exists({ requestId: request._id }).session(session)) {
+          throw createRequestError("Donation history prevents deletion.", 409, "REQUEST_HAS_DONATIONS");
+        }
+        const result = await Requester.deleteOne(query, { session });
+        if (!result.deletedCount) throw createRequestError("This deletion request is no longer pending.", 409);
+      } else {
+        request.deletionRequest.status = "rejected";
+        request.deletionRequest.processedAt = processedAt;
+        request.deletionRequest.processedBy = req.user.uid;
+        request.deletionRequest.rejectionReason = rejectionReason;
+        await request.save({ session });
+      }
+
+      await Notification.updateMany(
+        { requestId: request._id, type: "request_deletion_submitted", actionTaken: false },
+        { $set: { read: true, readAt: processedAt, actionTaken: true, action: approved ? "approved" : "rejected" } },
+        { session }
+      );
+
+      if (approved) {
+        await Notification.updateMany(
+          { requestId: request._id, type: { $in: ["request_available", "request_submitted"] }, actionTaken: false },
+          { $set: { read: true, readAt: processedAt, actionTaken: true } },
+          { session }
+        );
+      }
+
+      await Notification.create([{
+        donorId: request.createdByUid,
+        adminId: null,
+        requestId: approved ? null : request._id,
+        type: approved ? "request_deletion_approved" : "request_deletion_rejected",
+        title: approved ? "Blood Request Deleted" : "Blood Request Deletion Rejected",
+        message: approved
+          ? `Your blood request at ${request.hospital} was deleted.`
+          : `Your request deletion was rejected: ${rejectionReason}`,
+        read: false,
+      }], { session });
+
+      return request;
+    });
+
+    if (!approved) return res.json({ message: "Request deletion rejected", requester: request });
+    console.log(`[AUDIT] Admin ${req.user.uid} deleted request ${request._id}`);
+    return res.json({ message: "Blood request deleted successfully", deleted: true, requestId: request._id });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ error: error.message, code: error.code });
+    }
+    if (error.name === "CastError") return res.status(400).json({ error: "Invalid request ID." });
+    if (error.name === "VersionError") return res.status(409).json({ error: "This request changed. Refresh and try again." });
+    console.error("[REQUEST DELETION] Review:", error);
+    return res.status(500).json({ error: "Failed to review the request deletion." });
+  }
+};
+
+const approveRequestDeletion = reviewRequestDeletion(true);
+const rejectRequestDeletion = reviewRequestDeletion(false);
+
+
 const getPendingRequestApprovals =
   async (req, res) => {
     try {
@@ -1851,6 +3126,7 @@ const getPendingRequestApprovals =
         await Requester.find({
           approvalStatus:
             "pending",
+          "deletionRequest.status": { $ne: "pending" },
         }).sort({
           createdAt: -1,
         });
@@ -1890,6 +3166,7 @@ const approveRequest =
 
           approvalStatus:
             "pending",
+          "deletionRequest.status": { $ne: "pending" },
         });
 
       if (!request) {
@@ -2025,6 +3302,7 @@ const rejectRequest =
 
           approvalStatus:
             "pending",
+          "deletionRequest.status": { $ne: "pending" },
         });
 
       if (!request) {
@@ -2130,6 +3408,13 @@ const registerCustomHospital =
         return res.status(404).json({
           error:
             "Blood request not found",
+        });
+      }
+
+      if (request.deletionRequest?.status === "pending") {
+        return res.status(409).json({
+          error: "Review the deletion request before processing the custom hospital.",
+          code: "REQUEST_DELETION_PENDING",
         });
       }
 
@@ -2241,11 +3526,22 @@ export default {
   getRequesterById,
   createRequester,
   getMyRequests,
+
+  submitRequestEdit,
+  getPendingRequestEdits,
+  approveRequestEdit,
+  rejectRequestEdit,
+
+  submitRequestDeletion,
+  getPendingRequestDeletions,
+  approveRequestDeletion,
+  rejectRequestDeletion,
+
   getPendingRequestApprovals,
   approveRequest,
   rejectRequest,
   updateRequester,
-  deleteRequester,
+
   assignRequestToDonor,
   assignSelfToRequest,
   getAvailableRequests,
@@ -2256,5 +3552,5 @@ export default {
   getDonationHistory,
   getAllDonations,
   cancelAssignment,
-  registerCustomHospital
+  registerCustomHospital,
 };

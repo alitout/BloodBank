@@ -1,5 +1,6 @@
+import RejectionDialog from "./RejectionDialog.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle, Clock, Droplet, Loader, XCircle } from "lucide-react";
+import { AlertCircle, CheckCircle, Clock, Droplet, XCircle } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
 import { useLanguage } from "./LanguageContext.jsx";
 import { API_BASE_URL, getAccessToken } from "../utils/api.js";
@@ -30,11 +31,11 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
     const { language } = useLanguage();
     const [pendingDonations, setPendingDonations] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [countReady, setCountReady] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [processingId, setProcessingId,] = useState(null);
     const [rejectingDonation, setRejectingDonation,] = useState(null);
-    const [rejectionReason, setRejectionReason,] = useState("");
     const requestInProgressRef = useRef(false);
     const refreshQueuedRef = useRef(false);
     const componentMountedRef = useRef(true);
@@ -48,8 +49,9 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
     }, []);
 
     useEffect(() => {
+        if (!countReady) return;
         onPendingCountChange?.(pendingDonations.length);
-    }, [pendingDonations, onPendingCountChange,]);
+    }, [countReady, pendingDonations, onPendingCountChange]);
 
     const fetchPendingDonations =
         useCallback(
@@ -117,6 +119,7 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
                                 : [];
 
                     if (componentMountedRef.current) {
+                        setCountReady(true);
                         setPendingDonations(donations);
                         setError("");
                     }
@@ -339,7 +342,6 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
             donation
         );
 
-        setRejectionReason("");
         setError("");
         setSuccess("");
     };
@@ -353,18 +355,13 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
             setRejectingDonation(
                 null
             );
-
-            setRejectionReason("");
         };
 
     const handleReject =
-        async () => {
+        async (reason) => {
             const donationId =
                 rejectingDonation
                     ?.donationId;
-
-            const reason =
-                rejectionReason.trim();
 
             if (!donationId) {
                 setError(
@@ -454,8 +451,6 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
                     null
                 );
 
-                setRejectionReason("");
-
                 setSuccess(
                     language === "ar"
                         ? "تم رفض تأكيد التبرع وإرسال إشعار إلى المتبرع."
@@ -489,7 +484,7 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
     ) {
         return (
             <div className="flex items-center justify-center py-12">
-                <Loader className="h-8 w-8 animate-spin text-red-600" />
+                <span className="loading-ring loading-ring--large" aria-hidden="true" />
             </div>
         );
     }
@@ -601,7 +596,7 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
                                         donation._id ||
                                         donation.donationId
                                     }
-                                    className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+                                    className="pending-review-card"
                                 >
                                     <div className="flex flex-col justify-between gap-4 md:flex-row">
                                         <div className="space-y-3">
@@ -708,7 +703,7 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
                                                 className="flex items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2 font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 {isProcessing ? (
-                                                    <Loader className="h-4 w-4 animate-spin" />
+                                                    <span className="loading-ring loading-ring--small" aria-hidden="true" />
                                                 ) : (
                                                     <CheckCircle className="h-4 w-4" />
                                                 )}
@@ -753,88 +748,16 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
             )}
 
             {rejectingDonation && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-bold text-slate-900">
-                            {language === "ar"
-                                ? "رفض تأكيد التبرع"
-                                : "Reject Donation Confirmation"}
-                        </h3>
-
-                        <p className="mt-2 text-sm text-slate-600">
-                            {language === "ar"
-                                ? "سيظهر سبب الرفض للمتبرع، وسيعود الطلب إلى قائمة طلباته."
-                                : "The donor will see this reason, and the request will return to their assigned requests."}
-                        </p>
-
-                        <textarea
-                            value={
-                                rejectionReason
-                            }
-                            onChange={(event) =>
-                                setRejectionReason(
-                                    event.target.value
-                                )
-                            }
-                            rows={4}
-                            maxLength={500}
-                            placeholder={
-                                language === "ar"
-                                    ? "اكتب سبب الرفض..."
-                                    : "Enter the rejection reason..."
-                            }
-                            className="mt-4 w-full rounded-lg border border-slate-300 p-3 focus:border-red-500 focus:outline-none"
-                        />
-
-                        <p className="mt-1 text-right text-xs text-slate-400">
-                            {
-                                rejectionReason.length
-                            }
-                            /500
-                        </p>
-
-                        <div className="mt-4 flex gap-3">
-                            <button
-                                type="button"
-                                onClick={
-                                    closeRejectDialog
-                                }
-                                disabled={Boolean(processingId)}
-                                className="flex-1 rounded-lg border border-slate-300 px-4 py-2 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                            >
-                                {language === "ar"
-                                    ? "إلغاء"
-                                    : "Cancel"}
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={
-                                    handleReject
-                                }
-                                disabled={
-                                    Boolean(processingId) ||
-                                    !rejectionReason.trim()
-                                }
-                                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                {processingId && (
-                                    <Loader className="h-4 w-4 animate-spin" />
-                                )}
-
-                                {processingId
-                                    ? language ===
-                                        "ar"
-                                        ? "جارٍ الرفض..."
-                                        : "Rejecting..."
-                                    : language ===
-                                        "ar"
-                                        ? "تأكيد الرفض"
-                                        : "Confirm Rejection"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <RejectionDialog
+                    title={language === "ar" ? "رفض تأكيد التبرع" : "Reject Donation Confirmation"}
+                    description={language === "ar"
+                        ? "سيظهر سبب الرفض للمتبرع، وسيعود الطلب إلى قائمة طلباته."
+                        : "The donor will see this reason, and the request will return to their assigned requests."}
+                    busy={Boolean(processingId)}
+                    error={error}
+                    onClose={closeRejectDialog}
+                    onReject={handleReject}
+                />
             )}
         </div>
     );

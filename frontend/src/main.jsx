@@ -13,17 +13,10 @@ root.render(
   </React.StrictMode>
 );
 
-// Register Service Worker for PWA functionality
-if ('serviceWorker' in navigator) {
+if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .getRegistrations()
-        .then(registrations => {
-          registrations.forEach(registration => {
-            registration.unregister();
-          });
-        });
-    }
+    navigator.serviceWorker.register('/sw.js').catch((error) => {
+      console.warn('Could not register the Blood Bank service worker:', error);
+    });
   });
 }

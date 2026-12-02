@@ -185,6 +185,20 @@ test("compatible verified donor can connect through the platform", () => {
     );
 });
 
+test("a pending deletion pauses donation for an otherwise eligible donor", () => {
+    const request = {
+        bloodType: "AB+",
+        bloodGenre: "whole_blood",
+        deletionRequest: { status: "pending" },
+    };
+    const assess = () => assessDonorForRequest({ donor, request, donations: [], referenceDate });
+    assert.equal(assess().platformEligible, false);
+    assert.equal(assess().reasons[0], "REQUEST_DELETION_PENDING");
+
+    request.deletionRequest.status = "rejected";
+    assert.equal(assess().platformEligible, true);
+});
+
 test("incompatible donor cannot connect through the platform", () => {
     const assessment =
         assessDonorForRequest({

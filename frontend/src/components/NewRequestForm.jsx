@@ -582,7 +582,9 @@ export const NewRequestForm = ({ onSuccess }) => {
           title={!user?.verifiedByAdmin ? t("accountNotVerified") : !isFormComplete ? t("completeRequiredFields") : t("submit")}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Send className="h-4 w-4" />
+          {loading
+            ? <span className="loading-ring loading-ring--small" aria-hidden="true" />
+            : <Send className="h-4 w-4" />}
 
           {loading
             ? t("submitting")

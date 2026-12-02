@@ -2,6 +2,21 @@ import jwt from 'jsonwebtoken';
 
 import { env } from '../config/env.js';
 import User from '../models/User.js';
+import { hasPendingProfileUpdate } from '../services/profileCompletionService.js';
+
+export const requireResolvedDonorProfile = async (req, res, next) => {
+  try {
+    if (await hasPendingProfileUpdate(req.user.uid)) {
+      return res.status(403).json({
+        error: "Your profile changes are awaiting re-verification.",
+        code: "PROFILE_UPDATE_PENDING",
+      });
+    }
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
 
 /**
  * Extract a Bearer token from the Authorization header.
@@ -105,6 +120,7 @@ export const authenticate =
             'email',
             'role',
             'verifiedByAdmin',
+            'passwordVersion',
             'status'
           ].join(' ')
         );
@@ -116,6 +132,10 @@ export const authenticate =
           code:
             'USER_NOT_FOUND'
         });
+      }
+
+      if ((decoded.passwordVersion ?? 0) !== (user.passwordVersion ?? 0)) {
+        return res.status(401).json({ error: 'Session expired', code: 'INVALID_TOKEN' });
       }
 
       /*

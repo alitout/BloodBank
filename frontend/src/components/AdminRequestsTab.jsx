@@ -4,7 +4,7 @@ import { useAuth } from "./AuthContext.jsx";
 import { useDB } from "./DBContext.jsx";
 import { useDataCache } from "./DataCacheContext.jsx";
 import { API_BASE_URL, getAccessToken } from "../utils/api.js";
-import { Trash2, Edit2, UserPlus, X, Users } from "lucide-react";
+import { Edit2, UserPlus, X } from "lucide-react";
 import { ConfigurableTable } from "./ConfigurableTable.jsx";
 
 export const AdminRequestsTab = () => {
@@ -19,7 +19,6 @@ export const AdminRequestsTab = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedDonor, setSelectedDonor] = useState("");
   const [isAssigning, setIsAssigning] = useState(false);
-  const [matchingRequestId, setMatchingRequestId] = useState(null);
   const [editFormData, setEditFormData] = useState({});
 
   // Fetch donors list - check cache first
@@ -96,33 +95,6 @@ export const AdminRequestsTab = () => {
     }
   };
 
-  const handleMatchDonors = async (requestId) => {
-    setMatchingRequestId(requestId);
-    try {
-      const token = getAccessToken();
-      if (!token) throw new Error('No authentication token found.');
-      const response = await fetch(`${API_BASE_URL}/requesters/${requestId}/match-donors`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to match donors");
-      }
-
-      const data = await response.json();
-      alert(t("requestMatched", { count: data.newNotificationsSent }));
-    } catch (err) {
-      alert(`Error: ${err.message}`);
-      console.error("Error matching donors:", err);
-    } finally {
-      setMatchingRequestId(null);
-    }
-  };
 
   const handleEditRequest = (request) => {
     setSelectedRequest(request);
@@ -163,32 +135,32 @@ export const AdminRequestsTab = () => {
     }
   };
 
-  const handleDeleteRequest = (request) => {
-    if (confirm(t("confirmDeleteRequest"))) {
-      deleteRequest(request._id);
-    }
-  };
+  // const handleDeleteRequest = (request) => {
+  //   if (confirm(t("confirmDeleteRequest"))) {
+  //     deleteRequest(request._id);
+  //   }
+  // };
 
-  const deleteRequest = async (requestId) => {
-    try {
-      const token = getAccessToken();
-      if (!token) throw new Error('No authentication token found.');
-      const response = await fetch(`${API_BASE_URL}/requesters/${requestId}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+  // const deleteRequest = async (requestId) => {
+  //   try {
+  //     const token = getAccessToken();
+  //     if (!token) throw new Error('No authentication token found.');
+  //     const response = await fetch(`${API_BASE_URL}/requesters/${requestId}`, {
+  //       method: "DELETE",
+  //       headers: {
+  //         Authorization: `Bearer ${token}`,
+  //       },
+  //     });
 
-      if (!response.ok) throw new Error("Failed to delete request");
+  //     if (!response.ok) throw new Error("Failed to delete request");
 
-      alert(t("requestDeletedSuccessfully"));
-      window.location.reload();
-    } catch (err) {
-      alert(`Error: ${err.message}`);
-      console.error("Error deleting request:", err);
-    }
-  };
+  //     alert(t("requestDeletedSuccessfully"));
+  //     window.location.reload();
+  //   } catch (err) {
+  //     alert(`Error: ${err.message}`);
+  //     console.error("Error deleting request:", err);
+  //   }
+  // };
 
   const columns = [
     { key: "fname", label: t("firstName"), visible: true },
@@ -282,33 +254,17 @@ export const AdminRequestsTab = () => {
         "bg-purple-100 text-purple-700 hover:bg-purple-200",
     },
     {
-      label: (request) =>
-        matchingRequestId === request._id
-          ? t("matchingInProgress")
-          : t("matchDonors"),
-      icon: Users,
-      onClick: (request) => {
-        if (matchingRequestId !== request._id) {
-          handleMatchDonors(request._id);
-        }
-      },
-      className: (request) =>
-        matchingRequestId === request._id
-          ? "bg-green-100 text-green-700 opacity-50"
-          : "bg-green-100 text-green-700 hover:bg-green-200",
-    },
-    {
       label: t("edit"),
       icon: Edit2,
       onClick: (request) => handleEditRequest(request),
       className: "bg-blue-100 text-blue-700 hover:bg-blue-200",
     },
-    {
-      label: t("delete"),
-      icon: Trash2,
-      onClick: (request) => handleDeleteRequest(request),
-      className: "bg-red-100 text-red-700 hover:bg-red-200",
-    },
+    // {
+    //   label: t("delete"),
+    //   icon: Trash2,
+    //   onClick: (request) => handleDeleteRequest(request),
+    //   className: "bg-red-100 text-red-700 hover:bg-red-200",
+    // },
   ];
 
   return (
@@ -323,7 +279,7 @@ export const AdminRequestsTab = () => {
 
       {/* Assign Modal */}
       {showAssignModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 dialog-backdrop flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 max-w-md w-full">
             <div className="flex items-center gap-3 mb-4">
               <UserPlus className="w-6 h-6 text-purple-600" />
@@ -401,7 +357,7 @@ export const AdminRequestsTab = () => {
 
       {/* Edit Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 dialog-backdrop flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 max-w-md w-full max-h-96 overflow-y-auto">
             <div className="flex items-center gap-3 mb-4">
               <Edit2 className="w-6 h-6 text-blue-600" />

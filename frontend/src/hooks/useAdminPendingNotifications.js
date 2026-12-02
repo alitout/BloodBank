@@ -11,10 +11,12 @@ export const useAdminPendingNotifications = (
     const [pendingAccounts, setPendingAccounts,] = useState([]);
     const [pendingDonations, setPendingDonations,] = useState([]);
     const [pendingProfileRequests, setPendingProfileRequests,] = useState([]);
-    const [pendingRequestApprovals, setPendingRequestApprovals,] = useState([]);
-    const [pendingCustomHospitals, setPendingCustomHospitals,] = useState([]);
+    const [requestApprovals, setPendingRequestApprovals,] = useState([]);
+    const [customHospitals, setPendingCustomHospitals,] = useState([]);
     const [loading, setLoading,] = useState(true);
     const [error, setError,] = useState("");
+    const [pendingRequestEdits, setPendingRequestEdits,] = useState([]);
+    const [pendingRequestDeletions, setPendingRequestDeletions] = useState([]);
 
     const fetchPendingData =
         useCallback(
@@ -31,6 +33,8 @@ export const useAdminPendingNotifications = (
                     setPendingProfileRequests([]);
                     setPendingRequestApprovals([]);
                     setPendingCustomHospitals([]);
+                    setPendingRequestEdits([]);
+                    setPendingRequestDeletions([]);
                     setLoading(false);
 
                     return;
@@ -47,6 +51,8 @@ export const useAdminPendingNotifications = (
                         donationsResponse,
                         profileResponse,
                         requestsResponse,
+                        requestEditsResponse,
+                        requestDeletionsResponse,
                     ] = await Promise.all([
                         fetch(
                             `${API_BASE_URL}/auth/admin/accounts`,
@@ -95,19 +101,42 @@ export const useAdminPendingNotifications = (
                                         "application/json",
                                 },
                             }
-                        )
+                        ),
+
+                        fetch(
+                            `${API_BASE_URL}/requesters/admin/pending-edits`,
+                            {
+                                method: "GET",
+                                headers: {
+                                    Authorization:
+                                        `Bearer ${token}`,
+                                    Accept:
+                                        "application/json",
+                                },
+                            }
+                        ),
+                        fetch(`${API_BASE_URL}/requesters/admin/pending-deletions`, {
+                            headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+                        }).catch(() => null),
                     ]);
+
+                    if (requestDeletionsResponse?.ok) {
+                        const data = await requestDeletionsResponse.json().catch(() => null);
+                        if (Array.isArray(data?.requests)) setPendingRequestDeletions(data.requests);
+                    }
 
                     const [
                         accountsData,
                         donationsData,
                         profileData,
                         requestsData,
+                        requestEditsData,
                     ] = await Promise.all([
                         accountsResponse.json(),
                         donationsResponse.json(),
                         profileResponse.json(),
                         requestsResponse.json(),
+                        requestEditsResponse.json(),
                     ]);
 
                     if (!accountsResponse.ok) {
@@ -142,6 +171,14 @@ export const useAdminPendingNotifications = (
                         );
                     }
 
+                    if (!requestEditsResponse.ok) {
+                        throw new Error(
+                            requestEditsData?.error ||
+                            requestEditsData?.message ||
+                            "Failed to load pending request edits"
+                        );
+                    }
+
                     const allPendingRequests =
                         Array.isArray(requestsData)
                             ? requestsData
@@ -150,6 +187,16 @@ export const useAdminPendingNotifications = (
                             )
                                 ? requestsData.requests
                                 : [];
+
+                    const requestEdits =
+                        Array.isArray(requestEditsData)
+                            ? requestEditsData
+                            : Array.isArray(
+                                requestEditsData?.requests)
+                                ? requestEditsData
+                                    .requests
+                                : [];
+                    setPendingRequestEdits(requestEdits);
 
                     const customHospitalRequests =
                         allPendingRequests.filter(
@@ -264,6 +311,8 @@ export const useAdminPendingNotifications = (
                 fetchPendingData();
             };
 
+        window.addEventListener("focus", handleUpdate);
+
         window.addEventListener(
             "admin-pending-updated",
             handleUpdate
@@ -275,6 +324,7 @@ export const useAdminPendingNotifications = (
         );
 
         return () => {
+            window.removeEventListener("focus", handleUpdate);
             window.clearInterval(
                 intervalId
             );
@@ -325,12 +375,21 @@ export const useAdminPendingNotifications = (
             []
         );
 
+    // The two endpoints can be read on opposite sides of a deletion submission.
+    const deletingIds = new Set(pendingRequestDeletions.map((request) => request._id));
+    const canReviewRequest = (request) =>
+        request.deletionRequest?.status !== "pending" && !deletingIds.has(request._id);
+    const pendingRequestApprovals = requestApprovals.filter(canReviewRequest);
+    const pendingCustomHospitals = customHospitals.filter(canReviewRequest);
+
     const pendingCount =
         pendingAccounts.length +
         pendingDonations.length +
         pendingProfileRequests.length +
         pendingRequestApprovals.length +
-        pendingCustomHospitals.length;
+        pendingCustomHospitals.length +
+        pendingRequestEdits.length +
+        pendingRequestDeletions.length;
 
     return {
         pendingAccounts,
@@ -338,13 +397,13 @@ export const useAdminPendingNotifications = (
         pendingProfileRequests,
         pendingRequestApprovals,
         pendingCustomHospitals,
+        pendingRequestEdits,
+        pendingRequestDeletions,
         pendingCount,
         loading,
         error,
-
         refetch:
             fetchPendingData,
-
         removePendingAccount,
         removePendingDonation,
     };

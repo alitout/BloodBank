@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import PasswordRecovery from "./PasswordRecovery.jsx";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 import { useLanguage } from "./LanguageContext.jsx";
@@ -21,6 +22,7 @@ export const LoginPane = ({ onSuccess }) => {
   const [successMsg, setSuccessMsg] = useState("");
   const [warningMsg, setWarningMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -235,11 +237,15 @@ export const LoginPane = ({ onSuccess }) => {
           className="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 px-4 rounded-lg text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-sm hover:shadow-md disabled:opacity-50 select-none mt-4"
         >
           {isSubmitting
-            ? t("signingIn")
+            ? <><span className="loading-ring loading-ring--small me-2" aria-hidden="true" />{t("signingIn")}</>
             : t("login")
           }
         </button>
       </form>
+      <button type="button" onClick={() => setShowRecovery(true)} className="mt-3 cursor-pointer rounded text-xs font-bold text-red-600 underline underline-offset-2 hover:text-red-700 focus-visible:outline-red-600">
+        {t("forgotPassword")}
+      </button>
+      {showRecovery && <PasswordRecovery onClose={() => setShowRecovery(false)} />}
 
       <div className="mt-4 pt-4 border-t border-slate-100 text-center">
         <p className="text-[9px] text-slate-500">
