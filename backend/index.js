@@ -1,5 +1,4 @@
 import Hospital from "./models/Hospital.js";
-
 import { env } from './config/env.js';
 
 import express from 'express';
@@ -16,23 +15,20 @@ import profileRoutes from './routes/Profile/profileRoutes.js';
 import donationRoutes from './routes/Donation/donationRoutes.js';
 
 // Import security middleware
-import { helmetMiddleware, corsMiddleware, generalLimiter, sanitizeDataMiddleware, genericErrorHandler, noCacheMiddleware } from './middleware/securityMiddleware.js';
+import {
+  helmetMiddleware,
+  corsMiddleware,
+  generalLimiter,
+  sanitizeDataMiddleware,
+  genericErrorHandler,
+  noCacheMiddleware,
+} from './middleware/securityMiddleware.js';
 
 const mongoString = env.MONGODB_URI;
 
 // Verify critical environment variables
 if (!mongoString || !env.JWT_SECRET) {
   console.error('❌ CRITICAL: Missing required environment variables (MONGODB_URI, JWT_SECRET)');
-  process.exit(1);
-}
-
-try {
-  await mongoose.connect(mongoString);
-  await Hospital.createIndexes();
-  console.log("✅ Database Connected");
-} catch (error) {
-  console.error("❌ Database or hospital index initialization failed:", error.message);
-  await mongoose.disconnect();
   process.exit(1);
 }
 
@@ -45,10 +41,10 @@ app.use(helmetMiddleware);
 app.use(corsMiddleware);
 
 // Parse request bodies
-app.use(express.json({ limit: '10kb' })); // Limit payload size to prevent DOS
+app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ limit: '10kb', extended: true }));
 
-// Prevent NoSQL Injection by sanitizing data
+// Prevent NoSQL injection by sanitizing data
 app.use(mongoSanitize());
 
 // Sanitize all input data
@@ -57,22 +53,18 @@ app.use(sanitizeDataMiddleware);
 // Prevent caching of sensitive data
 app.use(noCacheMiddleware);
 
-
 // Health check endpoint (no rate limiting)
 app.get('/health', (req, res) => {
   res.json({
-    status: "Backend OK",
-    timestamp: new Date().toISOString()
+    status: 'Backend OK',
+    timestamp: new Date().toISOString(),
   });
 });
 
 // Apply general rate limiting to all API routes
-app.use(
-  '/api',
-  generalLimiter
-);
+app.use('/api', generalLimiter);
 
-// API Routes - Auth routes with stricter rate limiting applied in router
+// API routes
 app.use('/api/auth', userRoutes);
 app.use('/api/auth', profileRoutes);
 app.use('/api/requesters', requestRoutes);
@@ -89,23 +81,31 @@ app.use(genericErrorHandler);
 
 const PORT = env.PORT;
 
-const server = app.listen(PORT, '0.0.0.0', async () => {
-  console.log(`✅ Server Started at PORT ${PORT}`);
-  console.log(`🔒 Security Features Enabled:`);
-  console.log(`   - Helmet security headers`);
-  console.log(`   - CORS: ${env.FRONTEND_URL}`);
-  console.log(
-    `   - General rate limit: ${env.NODE_ENV === 'production'
-      ? 300
-      : 2000
-    }/15min`
-  );
+async function start() {
+  try {
+    await mongoose.connect(mongoString);
+    await Hospital.createIndexes();
+    console.log('✅ Database Connected');
+  } catch (error) {
+    console.error('❌ Database or hospital index initialization failed:', error.message);
+    await mongoose.disconnect();
+    process.exit(1);
+  }
 
-  console.log(
-    `   - Authentication rate limit: ${env.NODE_ENV === 'production'
-      ? 10
-      : 100
-    } failed attempts/15min`
-  ); console.log(`   - Input sanitization`);
-  console.log(`   - NoSQL injection prevention`);
-});
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`✅ Server Started at PORT ${PORT}`);
+    console.log('🔒 Security Features Enabled:');
+    console.log('   - Helmet security headers');
+    console.log(`   - CORS: ${env.FRONTEND_URL}`);
+    console.log(
+      `   - General rate limit: ${env.NODE_ENV === 'production' ? 300 : 2000}/15min`
+    );
+    console.log(
+      `   - Authentication rate limit: ${env.NODE_ENV === 'production' ? 10 : 100} failed attempts/15min`
+    );
+    console.log('   - Input sanitization');
+    console.log('   - NoSQL injection prevention');
+  });
+}
+
+void start();
