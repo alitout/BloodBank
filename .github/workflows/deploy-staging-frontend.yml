@@ -1,0 +1,86 @@
+name: Deploy staging frontend
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bloodbank-staging-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          API_BASE_URL: https://teeming-aliceblue-woodpecker-74.hostingersite.com/api
+        run: |
+          npm ci
+          npm run build
+          test -s dist/index.html
+          test -s dist/.htaccess
+
+      - name: Publish to Hostinger
+        env:
+          SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${SSH_HOST:?Missing Hostinger SSH host}"
+          : "${SSH_PORT:?Missing Hostinger SSH port}"
+          : "${SSH_USER:?Missing Hostinger SSH user}"
+          : "${SSH_KEY:?Missing deploy private key}"
+          : "${SSH_KNOWN_HOSTS:?Missing verified known_hosts entry}"
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          tar -C frontend/dist --exclude='*.map' -czf - . |
+            ssh -i "$ssh_dir/key" -p "$SSH_PORT" \
+              -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              "$SSH_USER@$SSH_HOST" '
+                set -eu
+                umask 022
+                dest="$HOME/domains/sensible-darkorange-cod-49.hostingersite.com/public_html"
+                test -d "$dest"
+                tmp=$(mktemp -d "$(dirname "$dest")/.bloodbank-frontend.XXXXXX")
+                trap "rm -rf -- \"$tmp\"" EXIT
+                tar -xzf - -C "$tmp"
+                test -s "$tmp/index.html"
+                test -s "$tmp/.htaccess"
+                mv "$tmp/index.html" "$tmp/index.pending"
+                cp -R "$tmp/." "$dest/"
+                mv -f "$dest/index.pending" "$dest/index.html"
+              '
+
+      - name: Verify that the new build is served
+        run: |
+          set -euo pipefail
+          site=https://sensible-darkorange-cod-49.hostingersite.com
+          bundle=$(grep -oE 'main\.[a-f0-9]+\.js' frontend/dist/index.html | head -n 1)
+          curl -fsS --max-time 20 --retry 3 -H 'Cache-Control: no-cache' \
+            "$site/?deployment=$GITHUB_SHA" -o "$RUNNER_TEMP/staging-index.html"
+          grep -Fq "$bundle" "$RUNNER_TEMP/staging-index.html"
+          curl -fsS --max-time 20 --retry 3 \
+            "$site/dashboard?tab=assigned&deployment=$GITHUB_SHA" -o "$RUNNER_TEMP/staging-route.html"
+          grep -Fq "$bundle" "$RUNNER_TEMP/staging-route.html"
