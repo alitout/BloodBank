@@ -38,7 +38,7 @@ export default function AdminRequestDeletionApprovals({ onRequestsChange }) {
       }
     };
     load();
-    const timer = window.setInterval(load, 10000);
+    const timer = window.setInterval(load, 60000);
     return () => {
       controller?.abort();
       window.clearInterval(timer);

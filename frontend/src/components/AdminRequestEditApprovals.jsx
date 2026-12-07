@@ -239,7 +239,7 @@ export const AdminRequestEditApprovals = ({
                         showLoader:
                             false,
                     }),
-                10000
+                60000
             );
 
         const handleUpdate =

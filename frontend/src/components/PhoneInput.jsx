@@ -36,15 +36,15 @@ export default function PhoneInput({ value = "", onChange, className = "", requi
   }
 
   return (
-    <div dir="ltr" className="flex items-stretch gap-2">
+    <div dir="ltr" className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-stretch gap-2">
       <select aria-label={t("phoneCountryCode")} autoComplete="tel-country-code" value={code}
         onChange={(event) => {
           const nextCode = event.target.value;
           setSelectedCode(nextCode);
           if (phone.number) onChange(`+${nextCode}${phone.number}`);
         }}
-        className="shrink-0 rounded-lg border border-slate-300 bg-slate-50 px-2 text-sm focus:border-red-600">
-        <option value="961">+961 · {t("phoneLebanon")}</option>
+        className="w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-2 text-sm focus:border-red-600">
+        <option value="961" label="+961">+961 · {t("phoneLebanon")}</option>
         {callingCodes.filter((item) => item !== "961").map((item) => (
           <option key={item} value={item}>+{item}</option>
         ))}
@@ -52,7 +52,7 @@ export default function PhoneInput({ value = "", onChange, className = "", requi
       <input aria-label={t("phoneNumber")} type="tel" inputMode="numeric" pattern={`[0-9]{1,${15 - code.length}}`}
         autoComplete="tel-national" value={phone.number} onChange={(event) => updateNumber(event.target.value)}
         placeholder={t("phoneNationalPlaceholder")} required={required} autoFocus={autoFocus}
-        className={`min-w-0 ${className}`} />
+        className={`w-full min-w-0 ${className}`} />
     </div>
   );
 }

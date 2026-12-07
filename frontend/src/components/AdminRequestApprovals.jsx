@@ -230,7 +230,7 @@ export const AdminRequestApprovals = ({
                     fetchRequests({
                         showLoader: false,
                     }),
-                10000
+                60000
             );
 
         const handleUpdate =

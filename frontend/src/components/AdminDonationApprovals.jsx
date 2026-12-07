@@ -171,7 +171,7 @@ export const AdminDonationApprovals = ({ onPendingCountChange, }) => {
         const intervalId =
             window.setInterval(() => {
                 fetchPendingDonations();
-            }, 10000);
+            }, 60000);
 
         return () => {
             window.clearInterval(

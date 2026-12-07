@@ -5,7 +5,7 @@ export const useAdminPendingNotifications = (
     accessToken,
     {
         autoFetch = true,
-        refreshInterval = 10000,
+        refreshInterval = 60000,
     } = {}
 ) => {
     const [pendingAccounts, setPendingAccounts,] = useState([]);
@@ -301,7 +301,7 @@ export const useAdminPendingNotifications = (
         const intervalId =
             window.setInterval(
                 () => {
-                    fetchPendingData();
+                    if (!document.hidden) fetchPendingData();
                 },
                 refreshInterval
             );

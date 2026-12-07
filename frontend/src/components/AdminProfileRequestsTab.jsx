@@ -209,7 +209,7 @@ export const AdminProfileRequestsTab = ({ pendingOnly = false, onPendingCountCha
             showLoader: false,
           });
         },
-        5000
+        60000
       );
 
     const handlePendingUpdate =
