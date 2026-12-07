@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, X } from 'lucide-react';
 import { useLanguage } from './LanguageContext.jsx';
 import { useAuth } from './AuthContext.jsx';
 import { fetchAPI } from '../utils/api.js';
@@ -9,6 +9,7 @@ export function NotificationPermissionPrompt() {
   const { language } = useLanguage();
   const { user, accessToken } = useAuth();
   const [settings, setSettings] = useState(null);
+  const [dismissedUid, setDismissedUid] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const uid = user?.uid;
@@ -18,7 +19,7 @@ export function NotificationPermissionPrompt() {
   useEffect(() => {
     setSettings(null);
     setError(false);
-    if (!eligible || !('serviceWorker' in navigator) || !('PushManager' in window) ||
+    if (!eligible || dismissedUid === uid || !('serviceWorker' in navigator) || !('PushManager' in window) ||
         !('Notification' in window)) return;
 
     let active = true;
@@ -35,9 +36,10 @@ export function NotificationPermissionPrompt() {
     }
     void prepare().catch(() => {});
     return () => { active = false; };
-  }, [eligible, uid]);
+  }, [dismissedUid, eligible, uid]);
 
-  if (!eligible || settings?.uid !== uid || !settings || Notification.permission === 'denied') return null;
+  if (!eligible || dismissedUid === uid || settings?.uid !== uid ||
+      Notification.permission === 'denied') return null;
 
   async function toggle() {
     setBusy(true);
@@ -93,6 +95,14 @@ export function NotificationPermissionPrompt() {
         {settings.enabled
           ? (arabic ? 'إيقاف إشعارات الجهاز' : 'Turn off device notifications')
           : (arabic ? 'تفعيل إشعارات الجهاز' : 'Enable device notifications')}
+      </button>
+      <button
+        type="button"
+        onClick={() => setDismissedUid(uid)}
+        aria-label={arabic ? 'إخفاء شريط الإشعارات' : 'Hide notification bar'}
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700"
+      >
+        <X className="h-5 w-5" aria-hidden="true" />
       </button>
       {error && <span role="alert" className="text-red-800">
         {arabic ? 'تعذّر تحديث إشعارات الجهاز. حاول مرة أخرى.' : 'Could not update device notifications. Try again.'}
