@@ -1,143 +1,102 @@
-import React, { useState, useEffect } from "react";
-import { useLanguage } from "./LanguageContext.jsx";
-import { Bell, X, Check, AlertCircle } from "lucide-react";
+import React, { useEffect, useState } from 'react';
+import { Bell } from 'lucide-react';
+import { useLanguage } from './LanguageContext.jsx';
+import { useAuth } from './AuthContext.jsx';
+import { fetchAPI } from '../utils/api.js';
+import { saveDeviceEndpoint } from '../utils/devicePush.js';
 
-export const NotificationPermissionPrompt = () => {
-  const { t, language } = useLanguage();
-  const [permission, setPermission] = useState(null);
-  const [isDismissed, setIsDismissed] = useState(() => {
-    return localStorage.getItem("lsa_notification_dismissed") === "true";
-  });
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
+export function NotificationPermissionPrompt() {
+  const { language } = useLanguage();
+  const { user, accessToken } = useAuth();
+  const [settings, setSettings] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const uid = user?.uid;
+  const eligible = Boolean(accessToken && ['donor', 'super_admin'].includes(user?.role));
+  const arabic = language === 'ar';
 
   useEffect(() => {
-    // Check current notification permission status
-    if ("Notification" in window) {
-      setPermission(Notification.permission);
-    }
-  }, []);
+    setSettings(null);
+    setError(false);
+    if (!eligible || !('serviceWorker' in navigator) || !('PushManager' in window) ||
+        !('Notification' in window)) return;
 
-  const requestNotificationPermission = async () => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      if (!("Notification" in window)) {
-        setError(t("notificationNotSupported") || "Notifications not supported");
-        return;
-      }
-
-      if (Notification.permission === "granted") {
-        setPermission("granted");
-        subscribeUserToPush();
-        return;
-      }
-
-      if (Notification.permission !== "denied") {
-        const result = await Notification.requestPermission();
-        setPermission(result);
-
-        if (result === "granted") {
-          subscribeUserToPush();
-          localStorage.setItem("lsa_notification_dismissed", "true");
-        }
-      }
-    } catch (err) {
-      console.error("Notification permission error:", err);
-      setError(err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const subscribeUserToPush = async () => {
-    if (!("serviceWorker" in navigator)) {
-      console.warn("Service Worker not supported");
-      return;
-    }
-
-    try {
+    let active = true;
+    async function prepare() {
+      const result = await fetchAPI('/push/key');
+      if (!result.success || !result.data.publicKey) return;
       const registration = await navigator.serviceWorker.ready;
-
-      // Check if already subscribed
-      const existingSubscription = await registration.pushManager.getSubscription();
-      if (existingSubscription) {
-        console.log("Already subscribed to push notifications");
-        return;
-      }
-      
-      console.log("Push subscription ready (VAPID key needed for production)");
-    } catch (err) {
-      console.error("Push subscription error:", err);
-      setError(err.message);
+      const subscription = await registration.pushManager.getSubscription();
+      if (!active) return;
+      setSettings({ uid, registration, publicKey: result.data.publicKey, enabled: Boolean(
+        Notification.permission === 'granted' && subscription &&
+        localStorage.getItem('bloodbank.push.owner') === uid
+      ) });
     }
-  };
+    void prepare().catch(() => {});
+    return () => { active = false; };
+  }, [eligible, uid]);
 
-  const handleDismiss = () => {
-    setIsDismissed(true);
-    localStorage.setItem("lsa_notification_dismissed", "true");
-  };
+  if (!eligible || settings?.uid !== uid || !settings || Notification.permission === 'denied') return null;
 
-  // Show nothing if already granted, dismissed, or not supported
-  if (isDismissed || permission === "granted" || permission === "denied") {
-    return null;
+  async function toggle() {
+    setBusy(true);
+    setError(false);
+    const { registration, publicKey, enabled } = settings;
+    try {
+      if (!enabled && Notification.permission !== 'granted' &&
+          await Notification.requestPermission() !== 'granted') return;
+      let subscription = await registration.pushManager.getSubscription();
+      if (enabled) {
+        if (subscription) {
+          const result = await fetchAPI('/push/subscription', {
+            method: 'DELETE', body: JSON.stringify({ subscription: subscription.toJSON() }),
+          });
+          if (!result.success) throw new Error('Could not disable device alerts');
+          await subscription.unsubscribe();
+        }
+        localStorage.removeItem('bloodbank.push.owner');
+        saveDeviceEndpoint('');
+      } else {
+        const applicationServerKey = Uint8Array.from(
+          atob(publicKey.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - publicKey.length % 4) % 4)),
+          (character) => character.charCodeAt(0)
+        );
+        const currentKey = subscription?.options.applicationServerKey;
+        if (subscription && (!currentKey ||
+            new Uint8Array(currentKey).join(',') !== applicationServerKey.join(','))) {
+          await subscription.unsubscribe();
+          subscription = null;
+        }
+        subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+        const result = await fetchAPI('/push/subscription', {
+          method: 'PUT', body: JSON.stringify({ subscription: subscription.toJSON(), language }),
+        });
+        if (!result.success) throw new Error('Could not enable device alerts');
+        saveDeviceEndpoint(subscription.endpoint);
+        localStorage.setItem('bloodbank.push.owner', uid);
+      }
+      setSettings({ ...settings, enabled: !enabled });
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="bg-blue-50 border-b border-blue-200 px-4 py-3 shadow-sm">
-      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-3 flex-1">
-          <Bell className="w-5 h-5 text-blue-600 flex-shrink-0" />
-          <div className="text-sm text-slate-700">
-            <p className="font-semibold text-slate-900">
-              {language === "ar"
-                ? "تلقى إشعارات الطلبات الجديدة"
-                : "Get notified about new requests"}
-            </p>
-            <p className="text-xs text-slate-600 mt-0.5">
-              {language === "ar"
-                ? "فعّل الإشعارات لتلقي تحديثات فورية عن الطلبات الجديدة"
-                : "Enable notifications to get instant updates about new blood requests"}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-center sm:justify-end">
-          {error && (
-            <span className="text-xs text-red-600 flex items-center gap-1">
-              <AlertCircle className="w-4 h-4" />
-              {error}
-            </span>
-          )}
-
-          <button
-            onClick={requestNotificationPermission}
-            disabled={isLoading}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold py-1.5 px-3 rounded-lg text-xs transition whitespace-nowrap"
-          >
-            {isLoading ? (
-              <>
-                <span className="loading-ring loading-ring--small" aria-hidden="true" />
-                <span>{language === "ar" ? "جاري..." : "Loading..."}</span>
-              </>
-            ) : (
-              <>
-                <Check className="w-4 h-4" />
-                <span>{language === "ar" ? "فعّل الآن" : "Enable Now"}</span>
-              </>
-            )}
-          </button>
-
-          <button
-            onClick={handleDismiss}
-            className="p-1 text-slate-400 hover:text-slate-600 transition rounded hover:bg-slate-200"
-            aria-label="Dismiss notification permission prompt"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-wrap items-center justify-center gap-3 border-b border-red-100 bg-red-50 px-4 py-2 text-sm">
+      <button type="button" onClick={toggle} disabled={busy}
+        className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-3 py-2 font-semibold text-white disabled:opacity-60">
+        {busy ? <span className="loading-ring loading-ring--small" aria-hidden="true" /> :
+          <Bell className="h-4 w-4" aria-hidden="true" />}
+        {settings.enabled
+          ? (arabic ? 'إيقاف إشعارات الجهاز' : 'Turn off device notifications')
+          : (arabic ? 'تفعيل إشعارات الجهاز' : 'Enable device notifications')}
+      </button>
+      {error && <span role="alert" className="text-red-800">
+        {arabic ? 'تعذّر تحديث إشعارات الجهاز. حاول مرة أخرى.' : 'Could not update device notifications. Try again.'}
+      </span>}
     </div>
   );
-};
+}

@@ -3,7 +3,7 @@
  * Handles offline functionality, caching, and push notifications
  */
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CACHE_NAME = `lsa-blood-bank-${CACHE_VERSION}`;
 
 // Assets to cache on install
@@ -104,45 +104,32 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Handle push notifications
 self.addEventListener('push', (event) => {
-  if (event.data) {
-    try {
-      const data = event.data.json();
-      const options = {
-        body: data.body || 'New notification from LSA Blood Bank',
-        icon: '/icons/app-192.png',
-        tag: data.tag || 'lsa-notification',
-        requireInteraction: data.requireInteraction || false,
-        data: data.data || {}
-      };
-
-      event.waitUntil(
-        self.registration.showNotification(data.title || '🩸 LSA Blood Bank', options)
-      );
-    } catch (err) {
-      console.error('[ServiceWorker] Push notification error:', err);
-    }
+  let data = {};
+  try {
+    data = event.data?.json() || {};
+  } catch {
+    // A malformed payload can still open the app.
   }
+  event.waitUntil(self.registration.showNotification(data.title || 'Blood Bank', {
+    body: data.body || 'You have a new notification.',
+    icon: '/icons/app-192.png',
+    tag: data.tag,
+    data: { path: data.data?.path || '/' },
+  }));
 });
 
-// Handle notification clicks
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // Check if window already open
-      for (const client of clientList) {
-        if (client.url === '/' && 'focus' in client) {
-          return client.focus();
-        }
-      }
-      // Open new window if not found
-      if (clients.openWindow) {
-        return clients.openWindow('/');
-      }
-    })
-  );
+  event.waitUntil((async () => {
+    const path = event.notification.data?.path;
+    const target = new URL(typeof path === 'string' && /^\/(?![\/\\])/.test(path) ? path : '/', self.location.origin);
+    if (target.origin !== self.location.origin) return;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const exact = windows.find((client) => client.url === target.href);
+    if (exact) return exact.focus();
+    return self.clients.openWindow(target.href);
+  })());
 });
 
 // Handle background sync (for offline actions)

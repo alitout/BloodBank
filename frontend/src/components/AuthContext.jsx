@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react"
 import { authAPI, getAccessToken } from "../utils/api.js";
 
+import { stopDevicePush } from "../utils/devicePush.js";
+
 const TEST_MODE = false;
 
 const AuthContext =
@@ -177,6 +179,7 @@ export const AuthProvider = ({ children, }) => {
         );
       }
 
+      stopDevicePush();
       if (getAccessToken()) {
         authAPI
           .logoutUser()
