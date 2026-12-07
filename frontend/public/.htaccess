@@ -1,0 +1,8 @@
+RewriteEngine On
+
+# Serve the React app on direct navigation to client-side routes.
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{REQUEST_URI} !^/api(?:/|$)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^[^.]*$ index.html [L]

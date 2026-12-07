@@ -173,7 +173,7 @@ export const RegisterPane = ({ onSuccess }) => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                     {/* Email */}
                     <div>
                         <label className="block text-[10px] font-black uppercase text-slate-400 mb-1.5 tracking-wider">
